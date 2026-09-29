@@ -1,6 +1,13 @@
 """Crawler to database synchronization template."""
 
 
+# TODO: import logging
+# TODO: from .client import LibraryClient
+# TODO: from .normalizer import BookNormalizer
+# TODO: from .parser import LibraryParser
+# TODO: from ..database.repository import BookRepository
+
+
 class CrawlSynchronizer:
     # TODO: 組合 Selenium LibraryClient、LibraryParser、BookNormalizer 與 repository。
     # TODO: 保存每次同步的 records_seen、records_updated、records_failed 統計。

@@ -1,6 +1,9 @@
 """Selenium client template for the AJAX library data source."""
 
 
+# TODO: from selenium import webdriver
+
+
 class LibraryClient:
     # TODO: 保存圖書館 OPAC base URL 與搜尋 URL template。
     # TODO: 保存 Selenium WebDriver、browser options 與 driver factory。

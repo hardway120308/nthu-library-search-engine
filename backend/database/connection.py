@@ -1,6 +1,12 @@
 """SQLite connection template."""
 
 
+# TODO: import sqlite3
+# TODO: from contextlib import contextmanager
+# TODO: from pathlib import Path
+# TODO: from typing import Iterator, Optional
+
+
 class DatabaseConnection:
     # TODO: 保存 SQLite database path。
 

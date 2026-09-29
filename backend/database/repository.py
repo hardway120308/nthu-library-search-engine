@@ -1,6 +1,11 @@
 """SQLite repository template for books and crawl runs."""
 
 
+# TODO: import sqlite3
+# TODO: from datetime import datetime, timezone
+# TODO: from .connection import DatabaseConnection
+
+
 class BookRepository:
     # TODO: 保存 DatabaseConnection 或既有 SQLite connection。
 

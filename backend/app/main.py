@@ -1,6 +1,12 @@
 """Backend application entry point."""
 
 
+# TODO: from fastapi import FastAPI
+# TODO: import uvicorn
+# TODO: from .routes import create_router
+# TODO: from ..database.connection import DatabaseConnection
+# TODO: from ..database.repository import BookRepository
+
 # TODO: 建立後端應用程式入口。
 # TODO: 註冊書目搜尋與爬蟲同步相關的 route。
 

@@ -1,6 +1,19 @@
 """Command-line entry point template for the backend."""
 
 
+# TODO: import argparse
+# TODO: import logging
+# TODO: import sys
+# TODO: from pathlib import Path
+# TODO: from .app.main import run_server
+# TODO: from .crawler.client import LibraryClient
+# TODO: from .crawler.normalizer import BookNormalizer
+# TODO: from .crawler.parser import LibraryParser
+# TODO: from .crawler.sync import CrawlSynchronizer
+# TODO: from .database.connection import DatabaseConnection
+# TODO: from .database.repository import BookRepository
+
+
 def build_argument_parser():
     # TODO: 建立 argparse.ArgumentParser。
     # TODO: 只註冊 crawl 與 api 兩個 subcommands。

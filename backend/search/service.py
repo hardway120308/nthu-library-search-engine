@@ -1,6 +1,10 @@
 """Book search service template."""
 
 
+# TODO: import sqlite3
+# TODO: from ..database.repository import BookRepository
+
+
 class BookSearchService:
     # TODO: 保存 BookRepository 或 SQLite search connection。
 

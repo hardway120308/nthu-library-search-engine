@@ -1,6 +1,12 @@
 """Book record normalization template."""
 
 
+# TODO: import hashlib
+# TODO: import json
+# TODO: import re
+# TODO: import unicodedata
+
+
 class BookNormalizer:
     # TODO: 定義 parser raw record 到 books table 的欄位對映。
     # TODO: 定義文字、ISBN、年份、作者與館藏欄位的正規化規則。
