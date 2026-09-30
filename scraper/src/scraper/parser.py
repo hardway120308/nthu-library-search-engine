@@ -2,7 +2,9 @@
 
 
 # TODO: from typing import Any, Dict, List
+# TODO: from selenium.webdriver.common.by import By
 # TODO: from selenium.webdriver.remote.webdriver import WebDriver
+# TODO: from selenium.webdriver.remote.webelement import WebElement
 
 
 class LibraryParser:

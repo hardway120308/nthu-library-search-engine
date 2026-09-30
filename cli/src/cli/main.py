@@ -1,17 +1,17 @@
-"""Command-line entry point template for the backend."""
+"""Command-line entry point template for the workspace."""
 
 
 # TODO: import argparse
 # TODO: import logging
 # TODO: import sys
 # TODO: from pathlib import Path
-# TODO: from .app.main import run_server
-# TODO: from .crawler.client import LibraryClient
-# TODO: from .crawler.normalizer import BookNormalizer
-# TODO: from .crawler.parser import LibraryParser
-# TODO: from .crawler.sync import CrawlSynchronizer
-# TODO: from .database.connection import DatabaseConnection
-# TODO: from .database.repository import BookRepository
+# TODO: from api.main import run_server
+# TODO: from database.connection import DatabaseConnection
+# TODO: from database.repository import BookRepository
+# TODO: from scraper.client import LibraryClient
+# TODO: from scraper.normalizer import BookNormalizer
+# TODO: from scraper.parser import LibraryParser
+# TODO: from scraper.sync import CrawlSynchronizer
 
 
 def build_argument_parser():
@@ -41,7 +41,7 @@ def run_crawl_command(arguments):
 
 def run_api_command(arguments):
     # TODO: 讀取 api command 的 host、port 與 reload 設定。
-    # TODO: 呼叫 app.main.run_server() 啟動 FastAPI backend。
+    # TODO: 呼叫 api.main.run_server() 啟動 FastAPI backend。
     pass
 
 
@@ -54,5 +54,5 @@ def main():
 
 
 if __name__ == "__main__":
-    # TODO: 呼叫 main() 作為 python -m backend.cli 的入口。
+    # TODO: 呼叫 main() 作為 CLI 入口。
     pass

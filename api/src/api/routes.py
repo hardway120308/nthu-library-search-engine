@@ -2,8 +2,8 @@
 
 
 # TODO: from fastapi import APIRouter, Depends, Query
-# TODO: from ..search.service import BookSearchService
-# TODO: from .schemas import BookSearchResponse, BookResponse, StatisticsResponse
+# TODO: from search.service import BookSearchService
+# TODO: from api.schemas import BookSearchResponse, BookResponse, StatisticsResponse
 
 
 def create_router():

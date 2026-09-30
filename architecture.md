@@ -53,32 +53,42 @@ flowchart LR
 | `eslint`          | JavaScript/Vue 程式檢查         |
 | `prettier`        | HTML、CSS、JS格式化工具         |
 
-## 3. 目錄架構
+## 3. uv workspace 目錄架構
 
 ```text
-backend/
-  __init__.py             # Python package marker
-  app/
-    __init__.py           # application package marker
-    main.py                 # FastAPI application factory 與啟動入口
-    routes.py               # TODO: HTTP route 定義
-    schemas.py              # TODO: API request/response schema
-  crawler/
-    __init__.py             # crawler package marker
-    client.py               # LibraryClient：Selenium、等待、分頁
-    parser.py               # LibraryParser：rendered HTML 解析
-    normalizer.py           # BookNormalizer：欄位清理與 hash
-    sync.py                 # CrawlSynchronizer：爬蟲結果同步資料庫
-  database/
-    __init__.py             # database package marker
-    connection.py           # DatabaseConnection：連線與 transaction
-    schema.sql              # SQLite tables、indexes
-    repository.py            # BookRepository：CRUD、Upsert、統計
-  search/
-    __init__.py             # search package marker
-    service.py              # BookSearchService：搜尋與分頁
-  cli.py                    # CLI：crawl 與 api 兩個指令
-  requirements.txt          # Python dependencies
+pyproject.toml              # uv workspace root
+scraper/
+  pyproject.toml            # selenium dependency
+  src/scraper/
+    __init__.py
+    client.py                # Selenium WebDriver 與 AJAX 等待
+    parser.py                # rendered DOM 解析
+    normalizer.py            # 欄位清理與 hash
+    sync.py                  # 爬蟲結果同步資料庫
+database/
+  pyproject.toml            # SQLite package
+  src/database/
+    __init__.py
+    connection.py            # SQLite connection 與 transaction
+    repository.py            # CRUD、Upsert、統計
+    schema.sql               # SQLite tables、indexes、FTS5
+search/
+  pyproject.toml            # database workspace dependency
+  src/search/
+    __init__.py
+    service.py               # 書目搜尋與分頁
+api/
+  pyproject.toml            # FastAPI、Uvicorn 與 workspace dependencies
+  src/api/
+    __init__.py
+    main.py                  # FastAPI application factory 與 server
+    routes.py                # HTTP route 定義
+    schemas.py               # Pydantic request/response schema
+cli/
+  pyproject.toml            # api、database、scraper workspace dependencies
+  src/cli/
+    __init__.py
+    main.py                  # crawl 與 api CLI commands
 
 data/
   library.db                # 本機 SQLite database
@@ -111,17 +121,17 @@ tests/
 
 | Module | 需要的 imports |
 |---|---|
-| `cli.py` | `argparse`、`logging`、`sys`、`pathlib`，以及 app、crawler、database 的專案模組 |
-| `app/main.py` | `fastapi`、`uvicorn`、routes、database dependencies |
-| `app/routes.py` | `fastapi`、API schemas、`BookSearchService` |
-| `app/schemas.py` | `pydantic`、`typing` |
-| `crawler/client.py` | `selenium` 的 WebDriver、WebDriverWait、locator、exceptions，及 `typing` |
-| `crawler/parser.py` | Selenium `WebDriver`、`WebElement`、`By`、`typing` |
-| `crawler/normalizer.py` | Python 內建 `hashlib`、`json`、`re`、`unicodedata`、`typing` |
-| `crawler/sync.py` | `logging`、`typing`、client、parser、normalizer、repository |
-| `database/connection.py` | `sqlite3`、`contextlib`、`pathlib`、`typing` |
-| `database/repository.py` | `sqlite3`、`datetime`、`typing`、database connection |
-| `search/service.py` | `sqlite3`、`typing`、database repository |
+| `cli/src/cli/main.py` | `argparse`、`logging`、`sys`、`pathlib`，以及五個 workspace packages |
+| `api/src/api/main.py` | `fastapi`、`uvicorn`、routes、database dependencies |
+| `api/src/api/routes.py` | `fastapi`、API schemas、`search.service` |
+| `api/src/api/schemas.py` | `pydantic`、`typing` |
+| `scraper/src/scraper/client.py` | `selenium` 的 WebDriver、WebDriverWait、locator、exceptions，及 `typing` |
+| `scraper/src/scraper/parser.py` | Selenium `WebDriver`、`WebElement`、`By`、`typing` |
+| `scraper/src/scraper/normalizer.py` | Python 內建 `hashlib`、`json`、`re`、`unicodedata` |
+| `scraper/src/scraper/sync.py` | `logging`、client、parser、normalizer、`database.repository` |
+| `database/src/database/connection.py` | `sqlite3`、`contextlib`、`pathlib`、`typing` |
+| `database/src/database/repository.py` | `sqlite3`、`datetime`、`database.connection` |
+| `search/src/search/service.py` | `sqlite3`、`database.repository` |
 
 ### 必要的 production dependencies
 
@@ -149,9 +159,9 @@ Parser 不需要 `beautifulsoup4`：直接使用 Selenium 的 `WebDriver`/`WebEl
 ## 5. 架構檢查結果
 
 - CLI 入口與兩個指令已對應：`crawl` 負責 Selenium 到 SQLite，`api` 負責 FastAPI。
-- crawler 的責任邊界正確：client 取頁面、parser 解析 DOM、normalizer 清理資料、sync 協調流程。
-- database layer 已有 connection、schema 與 repository 對應模組。
-- 架構文件列出的 `routes.py`、`schemas.py` 與 package marker 已建立模板。
-- `search/service.py` 目前只保留介面與 import TODO，符合暫不實作搜尋的範圍。
+- `scraper` 的責任邊界正確：client 取頁面、parser 解析 DOM、normalizer 清理資料、sync 協調流程。
+- `database` package 已有 connection、schema 與 repository 對應模組。
+- `api` package 已有 `main.py`、`routes.py` 與 `schemas.py` 模板。
+- `search` package 目前只保留介面與 import TODO，符合暫不實作搜尋的範圍。
 - 前端仍透過 `frontend/src/services/api.js` 與後端 API 連接，未與爬蟲模組耦合。
-- 尚未需要新增其他 backend module；下一個必要工作是建立 `requirements.txt`、完成 API route wiring 與實作 CLI dependency injection。
+- 舊 `backend/` 已移除；下一個必要工作是完成 uv lock、API route wiring 與 CLI dependency injection。

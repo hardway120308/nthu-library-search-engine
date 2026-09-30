@@ -3,7 +3,7 @@
 
 # TODO: import sqlite3
 # TODO: from datetime import datetime, timezone
-# TODO: from .connection import DatabaseConnection
+# TODO: from database.connection import DatabaseConnection
 
 
 class BookRepository:

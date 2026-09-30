@@ -1,7 +1,12 @@
 """Selenium client template for the AJAX library data source."""
 
 
+# TODO: from typing import Iterator, Optional
 # TODO: from selenium import webdriver
+# TODO: from selenium.common.exceptions import TimeoutException, WebDriverException
+# TODO: from selenium.webdriver.common.by import By
+# TODO: from selenium.webdriver.support import expected_conditions as expected
+# TODO: from selenium.webdriver.support.ui import WebDriverWait
 
 
 class LibraryClient:

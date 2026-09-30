@@ -2,10 +2,10 @@
 
 
 # TODO: import logging
-# TODO: from .client import LibraryClient
-# TODO: from .normalizer import BookNormalizer
-# TODO: from .parser import LibraryParser
-# TODO: from ..database.repository import BookRepository
+# TODO: from scraper.client import LibraryClient
+# TODO: from scraper.normalizer import BookNormalizer
+# TODO: from scraper.parser import LibraryParser
+# TODO: from database.repository import BookRepository
 
 
 class CrawlSynchronizer:
