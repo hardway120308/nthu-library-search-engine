@@ -13,6 +13,7 @@ database = { workspace = true }
 scraper = { workspace = true }
 
 [project.scripts]
+cli = "cli.main:main"
 nthu-library = "cli.main:main"
 
 [build-system]

@@ -22,3 +22,10 @@ def run_server(host, port, reload):
     # TODO: 使用 uvicorn 啟動 create_app() 產生的 FastAPI application。
     # TODO: 將 host、port 與 reload 選項傳給 API server。
     raise NotImplementedError
+
+
+def main():
+    # TODO: 作為 api console entrypoint。
+    # TODO: 解析 host、port 與 reload 設定。
+    # TODO: 呼叫 run_server() 啟動 FastAPI backend。
+    raise NotImplementedError
