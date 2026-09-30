@@ -18,7 +18,7 @@ class LibraryParser:
         # TODO: 使用 WebElement.text 與 get_attribute() 解析 source_id。
         # TODO: 從搜尋結果解析每筆書目的 detail_url。
         # TODO: 不在 parser 中發出網路請求。
-        pass
+        raise NotImplementedError
 
     def parse_book_detail(self, rendered_page, source_id, detail_url):
         # TODO: 使用 find_element(By.CSS_SELECTOR, ...) 解析書名與書目欄位。
@@ -26,11 +26,11 @@ class LibraryParser:
         # TODO: 使用 get_attribute("href") 取得封面與詳細頁網址。
         # TODO: 解析語言、主題與描述。
         # TODO: 將 source_id 與 detail_url 帶入原始書目資料。
-        pass
+        raise NotImplementedError
 
     def parse_availability(self, rendered_page):
         # TODO: 使用 find_elements(By.CSS_SELECTOR, ...) 取得館藏列。
         # TODO: 解析 AJAX 載入後的館藏狀態。
         # TODO: 解析館藏位置、索書號與可借閱資訊。
         # TODO: 沒有館藏資料時回傳空集合或明確的空值。
-        pass
+        raise NotImplementedError

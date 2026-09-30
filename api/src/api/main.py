@@ -15,10 +15,10 @@
 def create_app():
     # TODO: 建立並設定 FastAPI application。
     # TODO: 搜尋功能尚未實作時，先保留 health 或基本狀態 endpoint。
-    pass
+    raise NotImplementedError
 
 
 def run_server(host, port, reload):
     # TODO: 使用 uvicorn 啟動 create_app() 產生的 FastAPI application。
     # TODO: 將 host、port 與 reload 選項傳給 API server。
-    pass
+    raise NotImplementedError

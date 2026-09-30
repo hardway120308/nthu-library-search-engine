@@ -19,7 +19,7 @@ def build_argument_parser():
     # TODO: 只註冊 crawl 與 api 兩個 subcommands。
     # TODO: 為 crawl 加入 --max-pages、--database 與 --headless 選項。
     # TODO: 為 api 加入 --host、--port 與 --reload 選項。
-    pass
+    raise NotImplementedError
 
 
 def create_crawl_synchronizer(database_path, headless):
@@ -27,7 +27,7 @@ def create_crawl_synchronizer(database_path, headless):
     # TODO: 建立 LibraryParser 與 BookNormalizer。
     # TODO: 建立 DatabaseConnection 與 BookRepository。
     # TODO: 將上述元件注入 CrawlSynchronizer。
-    pass
+    raise NotImplementedError
 
 
 def run_crawl_command(arguments):
@@ -36,13 +36,13 @@ def run_crawl_command(arguments):
     # TODO: 啟動 Selenium，爬取書目並將資料 Upsert 至 SQLite。
     # TODO: 印出同步狀態、處理筆數、更新筆數與失敗筆數。
     # TODO: 發生錯誤時回傳非零 exit code。
-    pass
+    raise NotImplementedError
 
 
 def run_api_command(arguments):
     # TODO: 讀取 api command 的 host、port 與 reload 設定。
     # TODO: 呼叫 api.main.run_server() 啟動 FastAPI backend。
-    pass
+    raise NotImplementedError
 
 
 def main():
@@ -50,9 +50,9 @@ def main():
     # TODO: 當 command 是 crawl 時呼叫 run_crawl_command()。
     # TODO: 當 command 是 api 時呼叫 run_api_command()。
     # TODO: 沒有 command 或 command 不合法時顯示 help。
-    pass
+    raise NotImplementedError
 
 
 if __name__ == "__main__":
     # TODO: 呼叫 main() 作為 CLI 入口。
-    pass
+    raise NotImplementedError

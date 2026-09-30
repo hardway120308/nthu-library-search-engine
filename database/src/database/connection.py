@@ -12,18 +12,18 @@ class DatabaseConnection:
 
     def __init__(self, database_path):
         # TODO: 保存資料庫路徑並準備連線設定。
-        pass
+        raise NotImplementedError
 
     def connect(self):
         # TODO: 建立 SQLite connection。
         # TODO: 啟用 foreign keys 與 busy timeout。
-        pass
+        raise NotImplementedError
 
     def transaction(self):
         # TODO: 提供 transaction context manager。
         # TODO: 成功時 commit，例外時 rollback。
-        pass
+        raise NotImplementedError
 
     def initialize_schema(self):
         # TODO: 執行 schema.sql。
-        pass
+        raise NotImplementedError
