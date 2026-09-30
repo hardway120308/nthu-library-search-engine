@@ -1,7 +1,7 @@
 # TODO
 
 - [ ] `backend/requirements.txt`：建立 Python 依賴清單，加入 `selenium`、`fastapi`、`uvicorn`、`pydantic`，並分開標示測試套件。
-- [ ] `backend/database/schema.sql`、`backend/database/connection.py`：建立 SQLite schema、FTS5 table、connection 與 transaction 初始化流程。
+- [ ] `backend/database/schema.sql`、`backend/database/connection.py`：建立 SQLite schema、connection 與 transaction 初始化流程。
 - [ ] `backend/database/repository.py`：完成書目與同步紀錄的 CRUD、`source_id` Upsert、`raw_hash` 比對及統計查詢。
 - [ ] `backend/crawler/client.py`：完成 Selenium WebDriver、headless 設定、AJAX 等待、分頁、詳細頁載入與 browser 關閉。
 - [ ] `backend/crawler/parser.py`：使用 Selenium DOM API 解析書目欄位、館藏狀態、館藏位置與詳細頁連結。
