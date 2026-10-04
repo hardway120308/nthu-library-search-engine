@@ -1,35 +1,119 @@
-"""SQLite repository template for books and crawl runs."""
+"""SQLite repository for normalized book records."""
 
+import json
+import sqlite3
+from datetime import datetime, timezone
+from typing import Any
 
-# TODO: import sqlite3
-# TODO: from datetime import datetime, timezone
-# TODO: from database.connection import DatabaseConnection
+from database.connection import DatabaseConnection
 
 
 class BookRepository:
-    # TODO: 保存 DatabaseConnection 或既有 SQLite connection。
+    def __init__(self, database: DatabaseConnection):
+        self.database = database
 
-    def __init__(self, database):
-        # TODO: 注入 database dependency。
-        raise NotImplementedError
+    def upsert_book(self, book: dict[str, Any]) -> str:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.database.transaction() as connection:
+            existing = connection.execute(
+                "SELECT id, raw_hash FROM books WHERE source_id = ?",
+                (book["source_id"],),
+            ).fetchone()
+            if existing and existing["raw_hash"] == book["raw_hash"]:
+                return "unchanged"
+            if existing:
+                book_id = existing["id"]
+                connection.execute(
+                    """UPDATE books SET title=?, cover_url=?, publish_year=?,
+                    description=?, language=?, isbn=?, edition=?, detail_url=?,
+                    raw_hash=?, last_seen_at=?, is_active=1 WHERE id=?""",
+                    self._book_values(book, now) + (book_id,),
+                )
+                result = "updated"
+            else:
+                cursor = connection.execute(
+                    """INSERT INTO books
+                    (source_id,title,cover_url,publish_year,description,language,
+                     isbn,edition,detail_url,raw_hash,first_seen_at,last_seen_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (book["source_id"],) + self._book_values(book, now) + (now,),
+                )
+                book_id = cursor.lastrowid
+                result = "created"
+            self._replace_relations(connection, book_id, book)
+            return result
 
-    def upsert_book(self, book):
-        # TODO: 依 source_id 新增或更新書目。
-        # TODO: 使用 raw_hash 避免不必要的更新。
-        raise NotImplementedError
+    @staticmethod
+    def _book_values(book: dict[str, Any], now: str) -> tuple[Any, ...]:
+        return (
+            book["title"], book.get("cover_url"), book.get("publish_year"),
+            book.get("description"), book.get("language"), book.get("isbn"),
+            book.get("edition"), book["detail_url"], book["raw_hash"], now,
+        )
 
-    def find_by_source_id(self, source_id):
-        # TODO: 依圖書館來源 ID 查詢書目。
-        raise NotImplementedError
+    def find_by_source_id(self, source_id: str) -> sqlite3.Row | None:
+        with self.database.transaction() as connection:
+            return connection.execute(
+                "SELECT * FROM books WHERE source_id = ?", (source_id,)
+            ).fetchone()
 
-    def create_crawl_run(self):
-        # TODO: 建立 running 狀態的同步紀錄。
-        raise NotImplementedError
+    def create_crawl_run(self) -> int:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO crawl_runs (started_at) VALUES (?)",
+                (datetime.now(timezone.utc).isoformat(),),
+            )
+            return int(cursor.lastrowid)
 
-    def finish_crawl_run(self, run_id, statistics):
-        # TODO: 儲存同步結束時間、統計與最終狀態。
-        raise NotImplementedError
+    def finish_crawl_run(self, run_id: int, statistics: dict[str, Any]) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                """UPDATE crawl_runs SET finished_at=?, status=?, statistics_json=?
+                WHERE id=?""",
+                (
+                    datetime.now(timezone.utc).isoformat(),
+                    statistics.get("status", "completed"),
+                    json.dumps(statistics, ensure_ascii=False),
+                    run_id,
+                ),
+            )
 
-    def get_statistics(self):
-        # TODO: 回傳書目總數、啟用數與最近同步資訊。
-        raise NotImplementedError
+    def get_statistics(self) -> dict[str, int]:
+        with self.database.transaction() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS total, SUM(is_active) AS active FROM books"
+            ).fetchone()
+            return {"total": row["total"], "active": row["active"] or 0}
+
+    @staticmethod
+    def _replace_relations(
+        connection: sqlite3.Connection, book_id: int, book: dict[str, Any]
+    ) -> None:
+        for table in ("book_authors", "book_publishers", "book_keywords", "book_subjects", "book_availability"):
+            connection.execute(f"DELETE FROM {table} WHERE book_id = ?", (book_id,))
+        relation_data = (
+            ("authors", "authors", "book_authors", "author_id"),
+            ("publishers", "publishers", "book_publishers", "publisher_id"),
+            ("keywords", "keywords", "book_keywords", "keyword_id"),
+            ("subjects", "subjects", "book_subjects", "subject_id"),
+        )
+        for book_key, entity_table, link_table, entity_key in relation_data:
+            for position, name in enumerate(book.get(book_key, [])):
+                entity = connection.execute(
+                    f"INSERT INTO {entity_table} (name) VALUES (?) "
+                    "ON CONFLICT(name) DO UPDATE SET name=excluded.name RETURNING id",
+                    (name,),
+                ).fetchone()
+                connection.execute(
+                    f"INSERT INTO {link_table} (book_id, {entity_key}, position) VALUES (?, ?, ?)",
+                    (book_id, entity["id"], position),
+                )
+        for availability in book.get("availability", []):
+            text = availability.get("text")
+            if text:
+                connection.execute(
+                    """INSERT INTO book_availability
+                    (book_id,location,status,call_number,text) VALUES (?,?,?,?,?)""",
+                    (book_id, availability.get("location"), availability.get("status"),
+                     availability.get("call_number"), text),
+                )

@@ -58,3 +58,34 @@ uv run scraper-debug --headed --max-pages 1 --max-books 1 --dump-dir .debug
 - `--dump-dir` 會保存搜尋頁的 rendered HTML，可用 DevTools 或文字搜尋檢查 selector。
 - 詳細頁資料會直接輸出成 JSON；單一本書登入、頁面載入或 selector 失敗時會跳過，
   並在 `--dump-dir` 保存 `detail-failed-<source_id>.html`，不會中止整批。
+
+Detail parser 會將 detail page 欄位映射到下列書目欄位：
+
+`title`、`authors`、`isbn`、`publisher`、`publish_year`、`language`、
+`keywords`、`subjects`、`description`、`edition`、`cover_url` 與
+`availability`。`authors`、`publishers`、`keywords`、`subjects` 會被
+normalizer 轉成去重後的字串陣列，方便寫入關聯表。
+
+出版年份與版本會在 normalizer 階段轉成整數；例如 `2015.` 會變成
+`2015`，`初版` 會變成 `1`。Primo 目前的 detail DOM 通常提供
+`subject`，不一定提供獨立的 `keyword` 欄位，因此沒有來源時
+`keywords` 會是空陣列，不會將主題資料重複冒充關鍵字。
+
+封面目前保存 `cover_url`（例如 Primo/Syndetics 的圖片 URL）。建議資料庫
+先保存 URL；若日後需要本地快取，再新增 media table 或下載目錄，避免把
+圖檔 BLOB 和書目欄位綁在一起。
+
+欄位解析順序是：
+
+1. Primo 的 `data-details-label` row（例如 `creator`、`subject`、`identifier`）、
+   `data-field-name`、`itemprop` 與 label/value DOM。
+2. Primo metadata component。
+3. `application/ld+json` 結構化資料。
+
+若 detail page 缺少某個欄位，synchronizer 會保留搜尋結果頁已取得的值，
+不會用空值覆蓋它。
+
+館藏資料會從 `prm-location-items` 解析，輸出 `location`、`status`、
+`call_number` 與原始 `text`；Primo 將部分館藏內容以單行文字呈現時，
+parser 也會使用「館藏地/館藏狀態」、「目前可獲得」及「索書號」標籤
+進行 fallback 解析。

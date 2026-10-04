@@ -36,6 +36,10 @@ class ClientSelectors:
         By.CSS_SELECTOR,
         "[data-book-detail], #book-detail, .book-detail, main",
     )
+    detail_content: Locator = (
+        By.CSS_SELECTOR,
+        "prm-location-items, prm-physical-items, prm-get-it",
+    )
     loading: Locator | None = (
         By.CSS_SELECTOR,
         "[data-loading], .loading, .spinner, .loading-indicator",
@@ -208,9 +212,19 @@ class LibraryClient:
         url = urljoin(f"{self.base_url}/", detail_url)
         return self._navigate_with_retries(
             url,
-            lambda: self._wait_for(self.selectors.detail),
+            self.wait_for_detail,
             operation=f"detail page {detail_url[:100]}",
         )
+
+    def wait_for_detail(self) -> None:
+        self._wait_for(self.selectors.detail)
+        try:
+            WebDriverWait(self.driver, min(self.wait_timeout, 5)).until(
+                expected.presence_of_element_located(self.selectors.detail_content)
+            )
+        except TimeoutException:
+            # Digital-only records may not expose a holdings component.
+            pass
 
     def iter_book_sources(self, max_pages: int) -> Iterator[WebDriver]:
         if max_pages < 1:

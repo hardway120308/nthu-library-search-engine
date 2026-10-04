@@ -150,6 +150,7 @@ def main() -> int:
         max_books=arguments.max_books,
         headed=arguments.headed,
         dump_dir=arguments.dump_dir,
+        detail_retries=arguments.detail_retries,
         navigation_retries=arguments.navigation_retries,
         retry_backoff=arguments.retry_backoff,
     )

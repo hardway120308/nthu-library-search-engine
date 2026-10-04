@@ -4,6 +4,7 @@ import pytest
 from selenium.common.exceptions import WebDriverException
 
 from scraper.client import LibraryClient
+from scraper.normalizer import BookNormalizer
 from scraper.parser import LibraryParser
 from scraper.sync import CrawlSynchronizer
 
@@ -18,6 +19,7 @@ class FakeElement:
         self.text = text
         self.attributes = attributes or {}
         self.children = children or {}
+        self.tag_name = self.attributes.get("tag_name", "div")
 
     def find_elements(self, _by: str, selector: str) -> list["FakeElement"]:
         value = self.children.get(selector, [])
@@ -81,7 +83,7 @@ def test_parser_extracts_availability() -> None:
         children={
             (
                 "prm-physical-items .list-item, prm-get-it .list-item, "
-                "[data-availability-row]"
+                "[data-availability-row], prm-holding, prm-item, prm-location-items"
             ): [row]
         }
     )
@@ -94,6 +96,63 @@ def test_parser_extracts_availability() -> None:
             "status": "可借閱",
         }
     ]
+
+
+def test_parser_extracts_detail_fields_and_canonicalizes_labels() -> None:
+    parser = LibraryParser()
+    title = FakeElement(text="書名")
+    field = FakeElement(
+        text="作者 王小明",
+        attributes={"data-field-name": "author"},
+        children={"dd, .value, .field-value": FakeElement(text="王小明")},
+    )
+    isbn = FakeElement(
+        text="9781234567890",
+        attributes={"itemprop": "isbn"},
+    )
+    root = FakeElement(
+        children={
+            "prm-full-view, prm-full-view-after, main": FakeElement(
+                children={
+                    "prm-full-view .item-title, prm-full-view h1, prm-full-view-after h1, h1": title,
+                    (
+                        "prm-full-view .field, prm-full-view-after .field, "
+                        "[data-field-name], [data-details-label], dl, [itemprop]"
+                    ): [field, isbn],
+                }
+            )
+        }
+    )
+
+    book = parser.parse_book_detail(root, "alma1", "https://example.test/detail")
+
+    assert book["title"] == "書名"
+    assert book["authors"] == "作者 王小明"
+    assert book["isbn"] == "9781234567890"
+
+
+def test_normalizer_builds_database_facing_book_model() -> None:
+    book = BookNormalizer().normalize(
+        {
+            "source_id": "alma1",
+            "detail_url": "https://example.test/detail",
+            "title": " 書名 ",
+            "authors": ["作者 A", "作者 B", "作者 A"],
+            "publisher": ["出版者"],
+            "subjects": ["主題一", "主題二"],
+            "keywords": ["keyword"],
+            "isbn": ["978-1234567890"],
+            "publish_year": "2017.",
+            "edition": "第 2 版",
+        }
+    )
+
+    assert book["title"] == "書名"
+    assert book["authors"] == ["作者 A", "作者 B"]
+    assert book["publish_year"] == 2017
+    assert book["edition"] == 2
+    assert book["isbn"] == "9781234567890"
+    assert len(book["raw_hash"]) == 64
 
 
 class FakeClient:

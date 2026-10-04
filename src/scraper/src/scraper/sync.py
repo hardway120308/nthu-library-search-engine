@@ -72,11 +72,15 @@ class CrawlSynchronizer:
             source_id = result["source_id"]
             try:
                 detail_page = self.client.fetch_book_detail(result["detail_url"])
-                yield self.parser.parse_book_detail(
+                detail = self.parser.parse_book_detail(
                     detail_page,
                     source_id,
                     result["detail_url"],
                 )
+                yield {
+                    **result,
+                    **{key: value for key, value in detail.items() if value not in (None, "", [])},
+                }
             except Exception as error:
                 self.statistics["records_failed"] += 1
                 self.record_failure(source_id, error)
