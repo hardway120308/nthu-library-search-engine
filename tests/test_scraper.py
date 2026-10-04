@@ -1,7 +1,9 @@
 from typing import Any
 
 import pytest
+from selenium.common.exceptions import WebDriverException
 
+from scraper.client import LibraryClient
 from scraper.parser import LibraryParser
 from scraper.sync import CrawlSynchronizer
 
@@ -166,3 +168,45 @@ def test_synchronizer_rejects_invalid_page_count() -> None:
 
     with pytest.raises(ValueError, match="at least 1"):
         synchronizer.run(0)
+
+
+class FlakyDriver:
+    def __init__(self, fail_get: bool) -> None:
+        self.fail_get = fail_get
+        self.quit_called = False
+
+    def set_page_load_timeout(self, _value: float) -> None:
+        pass
+
+    def set_script_timeout(self, _value: float) -> None:
+        pass
+
+    def get(self, _url: str) -> None:
+        if self.fail_get:
+            raise WebDriverException("net::ERR_CONNECTION_RESET")
+
+    def quit(self) -> None:
+        self.quit_called = True
+
+
+def test_client_retries_connection_reset_with_a_new_driver() -> None:
+    drivers = [FlakyDriver(fail_get=True), FlakyDriver(fail_get=False)]
+
+    def factory(_options: object) -> FlakyDriver:
+        return drivers.pop(0)
+
+    client = LibraryClient(
+        "https://example.test",
+        driver_factory=factory,
+        navigation_retries=1,
+        retry_backoff_seconds=0,
+    )
+
+    result = client._navigate_with_retries(
+        "https://example.test/book",
+        lambda: None,
+        operation="test navigation",
+    )
+
+    assert result is not None
+    assert len(drivers) == 0

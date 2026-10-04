@@ -2,6 +2,8 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+import logging
+import time
 from typing import Any
 from urllib.parse import urljoin
 
@@ -12,6 +14,7 @@ from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as expected
 from selenium.webdriver.support.ui import WebDriverWait
 
+logger = logging.getLogger(__name__)
 
 Locator = tuple[str, str]
 DriverFactory = Callable[[Any], WebDriver]
@@ -50,6 +53,8 @@ class LibraryClient:
         headless: bool = True,
         page_load_timeout: float = 30,
         wait_timeout: float = 15,
+        navigation_retries: int = 3,
+        retry_backoff_seconds: float = 2,
         user_agent: str | None = None,
         selectors: ClientSelectors | None = None,
     ) -> None:
@@ -57,6 +62,10 @@ class LibraryClient:
             raise ValueError("base_url must not be empty")
         if page_load_timeout <= 0 or wait_timeout <= 0:
             raise ValueError("timeouts must be greater than zero")
+        if navigation_retries < 0 or retry_backoff_seconds < 0:
+            raise ValueError(
+                "navigation_retries and retry_backoff_seconds cannot be negative"
+            )
         if "{page}" not in search_url_template:
             if "{offset}" not in search_url_template:
                 raise ValueError(
@@ -71,6 +80,8 @@ class LibraryClient:
         self.headless = headless
         self.page_load_timeout = page_load_timeout
         self.wait_timeout = wait_timeout
+        self.navigation_retries = navigation_retries
+        self.retry_backoff_seconds = retry_backoff_seconds
         self.user_agent = user_agent
         self.selectors = selectors or ClientSelectors()
         self._driver_factory = driver_factory or self._create_chrome_driver
@@ -112,6 +123,45 @@ class LibraryClient:
         self._driver = driver
         return driver
 
+    def _restart_driver(self) -> None:
+        if self._driver is not None:
+            try:
+                self._driver.quit()
+            except WebDriverException:
+                logger.debug("WebDriver quit failed during recovery", exc_info=True)
+            finally:
+                self._driver = None
+
+    def _navigate_with_retries(
+        self,
+        url: str,
+        wait_for: Callable[[], Any],
+        *,
+        operation: str,
+    ) -> WebDriver:
+        attempts = self.navigation_retries + 1
+        for attempt in range(attempts):
+            try:
+                self.start_driver().get(url)
+                wait_for()
+                return self.driver
+            except WebDriverException as error:
+                if attempt == attempts - 1:
+                    raise
+                delay = self.retry_backoff_seconds * (2**attempt)
+                logger.warning(
+                    "%s failed (%d/%d): %s; retrying in %.1fs",
+                    operation,
+                    attempt + 1,
+                    attempts,
+                    type(error).__name__,
+                    delay,
+                )
+                self._restart_driver()
+                if delay:
+                    time.sleep(delay)
+        raise RuntimeError("navigation retry loop ended unexpectedly")
+
     def _wait_for(self, locator: Locator) -> Any:
         return WebDriverWait(self.driver, self.wait_timeout).until(
             expected.presence_of_element_located(locator)
@@ -129,33 +179,53 @@ class LibraryClient:
                 # Some OPAC pages keep a hidden loading node in the DOM. The
                 # result container is still a reliable completion signal.
                 pass
+        try:
+            WebDriverWait(self.driver, self.wait_timeout).until(
+                expected.presence_of_all_elements_located(self.selectors.result_rows)
+            )
+        except TimeoutException:
+            # An empty result page has a container but no result rows. Let the
+            # caller stop iteration instead of treating it as a driver error.
+            pass
 
     def fetch_search_page(self, page_number: int) -> WebDriver:
         if page_number < 1:
             raise ValueError("page_number must be at least 1")
-        self.start_driver().get(
-            self.search_url_template.format(
-                base_url=self.base_url,
-                page=page_number,
-                offset=(page_number - 1) * self.page_size,
-            )
+        url = self.search_url_template.format(
+            base_url=self.base_url,
+            page=page_number,
+            offset=(page_number - 1) * self.page_size,
         )
-        self.wait_for_results()
-        return self.driver
+        return self._navigate_with_retries(
+            url,
+            self.wait_for_results,
+            operation=f"search page {page_number}",
+        )
 
     def fetch_book_detail(self, detail_url: str) -> WebDriver:
         if not detail_url.strip():
             raise ValueError("detail_url must not be empty")
-        self.start_driver().get(urljoin(f"{self.base_url}/", detail_url))
-        self._wait_for(self.selectors.detail)
-        return self.driver
+        url = urljoin(f"{self.base_url}/", detail_url)
+        return self._navigate_with_retries(
+            url,
+            lambda: self._wait_for(self.selectors.detail),
+            operation=f"detail page {detail_url[:100]}",
+        )
 
     def iter_book_sources(self, max_pages: int) -> Iterator[WebDriver]:
         if max_pages < 1:
             raise ValueError("max_pages must be at least 1")
 
         for page_number in range(1, max_pages + 1):
-            rendered_page = self.fetch_search_page(page_number)
+            try:
+                rendered_page = self.fetch_search_page(page_number)
+            except WebDriverException:
+                logger.exception(
+                    "Skipping search page %d after %d attempts",
+                    page_number,
+                    self.navigation_retries + 1,
+                )
+                continue
             if not self.driver.find_elements(*self.selectors.result_rows):
                 return
             yield rendered_page

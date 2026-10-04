@@ -52,5 +52,9 @@ uv run scraper-debug --headed --max-pages 1 --max-books 1 --dump-dir .debug
 
 - 不加 `--headed` 時使用 headless Chrome。
 - `--max-books` 控制只開啟幾筆詳細頁，避免一次抓取過多資料。
+- 詳細頁 timeout 預設重試 1 次；可用 `--detail-retries 0` 關閉重試。
+- 網路導航錯誤（例如 `ERR_CONNECTION_RESET`）預設重試 3 次，
+  使用指數退避 2、4、8 秒；可用 `--navigation-retries` 和 `--retry-backoff` 調整。
 - `--dump-dir` 會保存搜尋頁的 rendered HTML，可用 DevTools 或文字搜尋檢查 selector。
-- 詳細頁資料會直接輸出成 JSON；若 NTHU 登入或頁面載入失敗，會保留 Selenium 的例外供除錯。
+- 詳細頁資料會直接輸出成 JSON；單一本書登入、頁面載入或 selector 失敗時會跳過，
+  並在 `--dump-dir` 保存 `detail-failed-<source_id>.html`，不會中止整批。

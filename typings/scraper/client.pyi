@@ -20,7 +20,7 @@ class ClientSelectors:
 
 
 class LibraryClient:
-    def __init__(self, base_url: str, driver_factory: DriverFactory | None = ..., *, search_url_template: str = ..., page_size: int = ..., headless: bool = ..., page_load_timeout: float = ..., wait_timeout: float = ..., user_agent: str | None = ..., selectors: ClientSelectors | None = ...) -> None:
+    def __init__(self, base_url: str, driver_factory: DriverFactory | None = ..., *, search_url_template: str = ..., page_size: int = ..., headless: bool = ..., page_load_timeout: float = ..., wait_timeout: float = ..., navigation_retries: int = ..., retry_backoff_seconds: float = ..., user_agent: str | None = ..., selectors: ClientSelectors | None = ...) -> None:
         ...
     
     @property
@@ -48,5 +48,4 @@ class LibraryClient:
         """Close the browser and make the client safe to reuse."""
         ...
     
-
 
