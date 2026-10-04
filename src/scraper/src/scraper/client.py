@@ -1,53 +1,159 @@
-"""Selenium client template for the AJAX library data source."""
+"""Selenium client for fetching rendered library search pages."""
+
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urljoin
+
+from selenium import webdriver
+from selenium.common.exceptions import TimeoutException, WebDriverException
+from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
+from selenium.webdriver.support import expected_conditions as expected
+from selenium.webdriver.support.ui import WebDriverWait
 
 
-# TODO: from typing import Iterator, Optional
-# TODO: from selenium import webdriver
-# TODO: from selenium.common.exceptions import TimeoutException, WebDriverException
-# TODO: from selenium.webdriver.common.by import By
-# TODO: from selenium.webdriver.support import expected_conditions as expected
-# TODO: from selenium.webdriver.support.ui import WebDriverWait
+Locator = tuple[str, str]
+DriverFactory = Callable[[Any], WebDriver]
+
+
+@dataclass(frozen=True)
+class ClientSelectors:
+    """DOM locations used to detect completed search and detail pages."""
+
+    results: Locator = (
+        By.CSS_SELECTOR,
+        "[data-search-results], #search-results, .search-results, table",
+    )
+    result_rows: Locator = (
+        By.CSS_SELECTOR,
+        "[data-search-result], .search-result, tbody tr",
+    )
+    detail: Locator = (
+        By.CSS_SELECTOR,
+        "[data-book-detail], #book-detail, .book-detail, main",
+    )
+    loading: Locator | None = (
+        By.CSS_SELECTOR,
+        "[data-loading], .loading, .spinner, .loading-indicator",
+    )
 
 
 class LibraryClient:
-    # TODO: 保存圖書館 OPAC base URL 與搜尋 URL template。
-    # TODO: 保存 Selenium WebDriver、browser options 與 driver factory。
-    # TODO: 保存 page load timeout、explicit wait timeout 與請求間隔。
-    # TODO: 保存搜尋結果與詳細頁使用的 CSS selector 或 locator 設定。
+    def __init__(
+        self,
+        base_url: str,
+        driver_factory: DriverFactory | None = None,
+        *,
+        search_url_template: str = "{base_url}?page={page}",
+        headless: bool = True,
+        page_load_timeout: float = 30,
+        wait_timeout: float = 15,
+        user_agent: str | None = None,
+        selectors: ClientSelectors | None = None,
+    ) -> None:
+        if not base_url.strip():
+            raise ValueError("base_url must not be empty")
+        if page_load_timeout <= 0 or wait_timeout <= 0:
+            raise ValueError("timeouts must be greater than zero")
+        if "{page}" not in search_url_template:
+            raise ValueError("search_url_template must contain '{page}'")
 
-    def __init__(self, base_url, driver_factory=None):
-        # TODO: 初始化 Selenium 設定，但不要在建構子中直接開始爬蟲。
-        # TODO: 設定 headless、locale、User-Agent 與 browser options。
-        # TODO: 注入 driver factory，方便測試時替換真實 WebDriver。
-        raise NotImplementedError
+        self.base_url = base_url.rstrip("/")
+        self.search_url_template = search_url_template
+        self.headless = headless
+        self.page_load_timeout = page_load_timeout
+        self.wait_timeout = wait_timeout
+        self.user_agent = user_agent
+        self.selectors = selectors or ClientSelectors()
+        self._driver_factory = driver_factory or self._create_chrome_driver
+        self._driver: WebDriver | None = None
 
-    def start_driver(self):
-        # TODO: 建立 Selenium WebDriver。
-        # TODO: 設定 page load timeout 與 script timeout。
-        raise NotImplementedError
+    @property
+    def driver(self) -> WebDriver:
+        if self._driver is None:
+            raise RuntimeError("WebDriver has not been started")
+        return self._driver
 
-    def wait_for_results(self):
-        # TODO: 使用 WebDriverWait 等待 AJAX 搜尋結果容器出現。
-        # TODO: 等待 loading indicator 消失或結果列完成載入。
-        raise NotImplementedError
+    def _create_chrome_driver(self, options: Any) -> WebDriver:
+        return webdriver.Chrome(options=options)
 
-    def fetch_search_page(self, page_number):
-        # TODO: 使用 driver 開啟指定搜尋結果分頁。
-        # TODO: 等待 AJAX 完成後回傳 rendered page source 或 DOM snapshot。
-        raise NotImplementedError
+    def _build_options(self) -> webdriver.ChromeOptions:
+        options = webdriver.ChromeOptions()
+        if self.headless:
+            options.add_argument("--headless")
+        options.add_argument("--disable-gpu")
+        options.add_argument("--no-sandbox")
+        options.add_argument("--window-size=1920,1080")
+        options.add_argument("--lang=zh-TW")
+        if self.user_agent:
+            options.add_argument(f"--user-agent={self.user_agent}")
+        return options
 
-    def fetch_book_detail(self, detail_url):
-        # TODO: 使用同一個 driver 開啟書目詳細頁。
-        # TODO: 等待書目欄位與館藏資料載入完成。
-        # TODO: 回傳 rendered page source 或可供 parser 使用的 DOM 資料。
-        raise NotImplementedError
+    def start_driver(self) -> WebDriver:
+        """Create and configure the browser once."""
+        if self._driver is not None:
+            return self._driver
 
-    def iter_book_sources(self, max_pages):
-        # TODO: 逐頁呼叫 fetch_search_page。
-        # TODO: 保留搜尋結果頁的 rendered content 供 parser 處理。
-        # TODO: 遇到空結果或最後一頁時停止。
-        raise NotImplementedError
+        try:
+            driver = self._driver_factory(self._build_options())
+            driver.set_page_load_timeout(self.page_load_timeout)
+            driver.set_script_timeout(self.page_load_timeout)
+        except WebDriverException:
+            self._driver = None
+            raise
+        self._driver = driver
+        return driver
 
-    def close(self):
-        # TODO: 關閉 WebDriver，釋放 browser process。
-        raise NotImplementedError
+    def _wait_for(self, locator: Locator) -> Any:
+        return WebDriverWait(self.driver, self.wait_timeout).until(
+            expected.presence_of_element_located(locator)
+        )
+
+    def wait_for_results(self) -> None:
+        """Wait until the result container is rendered and loading has stopped."""
+        self._wait_for(self.selectors.results)
+        if self.selectors.loading is not None:
+            try:
+                WebDriverWait(self.driver, self.wait_timeout).until(
+                    expected.invisibility_of_element_located(self.selectors.loading)
+                )
+            except TimeoutException:
+                # Some OPAC pages keep a hidden loading node in the DOM. The
+                # result container is still a reliable completion signal.
+                pass
+
+    def fetch_search_page(self, page_number: int) -> str:
+        if page_number < 1:
+            raise ValueError("page_number must be at least 1")
+        self.start_driver().get(
+            self.search_url_template.format(base_url=self.base_url, page=page_number)
+        )
+        self.wait_for_results()
+        return self.driver.page_source
+
+    def fetch_book_detail(self, detail_url: str) -> str:
+        if not detail_url.strip():
+            raise ValueError("detail_url must not be empty")
+        self.start_driver().get(urljoin(f"{self.base_url}/", detail_url))
+        self._wait_for(self.selectors.detail)
+        return self.driver.page_source
+
+    def iter_book_sources(self, max_pages: int) -> Iterator[str]:
+        if max_pages < 1:
+            raise ValueError("max_pages must be at least 1")
+
+        for page_number in range(1, max_pages + 1):
+            rendered_page = self.fetch_search_page(page_number)
+            if not self.driver.find_elements(*self.selectors.result_rows):
+                return
+            yield rendered_page
+
+    def close(self) -> None:
+        """Close the browser and make the client safe to reuse."""
+        if self._driver is None:
+            return
+        try:
+            self._driver.quit()
+        finally:
+            self._driver = None

@@ -201,6 +201,12 @@ wheels = [
 name = "nthu-library-search-engine"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "selenium" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "selenium", specifier = ">=4.49.0" }]
 
 [[package]]
 name = "opentelemetry-api"
