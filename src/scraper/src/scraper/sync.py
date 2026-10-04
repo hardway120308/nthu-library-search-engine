@@ -1,45 +1,90 @@
-"""Crawler to database synchronization template."""
+"""Coordinate scraping, normalization, and database persistence."""
 
+import logging
+from collections.abc import Iterator
+from typing import Any
 
-# TODO: import logging
-# TODO: from scraper.client import LibraryClient
-# TODO: from scraper.normalizer import BookNormalizer
-# TODO: from scraper.parser import LibraryParser
-# TODO: from database.repository import BookRepository
+from scraper.client import LibraryClient
+from scraper.normalizer import BookNormalizer
+from scraper.parser import LibraryParser
+
+logger = logging.getLogger(__name__)
 
 
 class CrawlSynchronizer:
-    # TODO: 組合 Selenium LibraryClient、LibraryParser、BookNormalizer 與 repository。
-    # TODO: 保存每次同步的 records_seen、records_updated、records_failed 統計。
+    def __init__(
+        self,
+        client: LibraryClient,
+        parser: LibraryParser,
+        normalizer: BookNormalizer,
+        repository: Any,
+    ) -> None:
+        self.client = client
+        self.parser = parser
+        self.normalizer = normalizer
+        self.repository = repository
+        self.statistics: dict[str, int] = {
+            "records_seen": 0,
+            "records_created": 0,
+            "records_updated": 0,
+            "records_unchanged": 0,
+            "records_failed": 0,
+        }
 
-    def __init__(self, client, parser, normalizer, repository):
-        # TODO: 注入 Selenium client、parser、normalizer 與 database repository。
-        # TODO: 不在建構子中執行 browser navigation 或資料同步。
-        raise NotImplementedError
+    def run(self, max_pages: int) -> dict[str, int]:
+        if max_pages < 1:
+            raise ValueError("max_pages must be at least 1")
 
-    def run(self, max_pages):
-        # TODO: 啟動 WebDriver 並建立 crawl run 紀錄。
-        # TODO: 逐頁取得 rendered search page。
-        # TODO: 解析搜尋結果，再逐筆取得 rendered detail page。
-        # TODO: 將原始資料交給 normalizer，再交給 repository Upsert。
-        # TODO: 單筆 Selenium、parser 或資料驗證錯誤不可中斷整批同步。
-        # TODO: 完成後更新同步統計與 crawl run 狀態。
-        # TODO: 使用 finally 確保 WebDriver 被關閉。
-        raise NotImplementedError
+        run_id = self.repository.create_crawl_run()
+        try:
+            for rendered_page in self.client.iter_book_sources(max_pages):
+                for raw_book in self.collect_book_details(rendered_page):
+                    self.statistics["records_seen"] += 1
+                    try:
+                        self.sync_one(raw_book)
+                    except Exception as error:
+                        self.statistics["records_failed"] += 1
+                        self.record_failure(raw_book.get("source_id"), error)
+            self.repository.finish_crawl_run(run_id, self.statistics)
+        except Exception:
+            failure_statistics = {**self.statistics, "status": "failed"}
+            self.repository.finish_crawl_run(run_id, failure_statistics)
+            raise
+        finally:
+            self.client.close()
+        return dict(self.statistics)
 
-    def sync_one(self, raw_book):
-        # TODO: 將單筆 parser raw record 傳給 normalizer。
-        # TODO: 驗證必要欄位後執行 repository Upsert。
-        # TODO: 回傳新增、更新或略過的結果給同步統計。
-        raise NotImplementedError
+    def sync_one(self, raw_book: dict[str, Any]) -> Any:
+        normalized_book = self.normalizer.normalize(raw_book)
+        result = self.repository.upsert_book(normalized_book)
+        if result in {"created", "inserted"}:
+            self.statistics["records_created"] += 1
+        elif result in {"unchanged", "skipped"}:
+            self.statistics["records_unchanged"] += 1
+        else:
+            self.statistics["records_updated"] += 1
+        return result
 
-    def collect_book_details(self, rendered_search_page):
-        # TODO: 使用 parser 取得搜尋結果中的 source_id 與 detail_url。
-        # TODO: 使用 Selenium client 逐筆取得詳細頁。
-        # TODO: 使用 parser 組合書目與館藏原始資料。
-        raise NotImplementedError
+    def collect_book_details(
+        self, rendered_search_page: Any
+    ) -> Iterator[dict[str, Any]]:
+        for result in self.parser.parse_search_results(rendered_search_page):
+            source_id = result["source_id"]
+            try:
+                detail_page = self.client.fetch_book_detail(result["detail_url"])
+                yield self.parser.parse_book_detail(
+                    detail_page,
+                    source_id,
+                    result["detail_url"],
+                )
+            except Exception as error:
+                self.statistics["records_failed"] += 1
+                self.record_failure(source_id, error)
 
-    def record_failure(self, source_id, error):
-        # TODO: 記錄失敗書目的 source_id、階段與錯誤原因。
-        # TODO: 避免在 log 中輸出敏感設定或完整帳號資訊。
-        raise NotImplementedError
+    @staticmethod
+    def record_failure(source_id: str | None, error: Exception) -> None:
+        logger.warning(
+            "Failed to synchronize book source_id=%s: %s",
+            source_id or "<unknown>",
+            error,
+        )

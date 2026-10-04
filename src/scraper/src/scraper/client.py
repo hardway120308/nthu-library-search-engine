@@ -46,6 +46,7 @@ class LibraryClient:
         driver_factory: DriverFactory | None = None,
         *,
         search_url_template: str = "{base_url}?page={page}",
+        page_size: int = 10,
         headless: bool = True,
         page_load_timeout: float = 30,
         wait_timeout: float = 15,
@@ -57,10 +58,16 @@ class LibraryClient:
         if page_load_timeout <= 0 or wait_timeout <= 0:
             raise ValueError("timeouts must be greater than zero")
         if "{page}" not in search_url_template:
-            raise ValueError("search_url_template must contain '{page}'")
+            if "{offset}" not in search_url_template:
+                raise ValueError(
+                    "search_url_template must contain '{page}' or '{offset}'"
+                )
+        if page_size < 1:
+            raise ValueError("page_size must be at least 1")
 
         self.base_url = base_url.rstrip("/")
         self.search_url_template = search_url_template
+        self.page_size = page_size
         self.headless = headless
         self.page_load_timeout = page_load_timeout
         self.wait_timeout = wait_timeout
@@ -123,23 +130,27 @@ class LibraryClient:
                 # result container is still a reliable completion signal.
                 pass
 
-    def fetch_search_page(self, page_number: int) -> str:
+    def fetch_search_page(self, page_number: int) -> WebDriver:
         if page_number < 1:
             raise ValueError("page_number must be at least 1")
         self.start_driver().get(
-            self.search_url_template.format(base_url=self.base_url, page=page_number)
+            self.search_url_template.format(
+                base_url=self.base_url,
+                page=page_number,
+                offset=(page_number - 1) * self.page_size,
+            )
         )
         self.wait_for_results()
-        return self.driver.page_source
+        return self.driver
 
-    def fetch_book_detail(self, detail_url: str) -> str:
+    def fetch_book_detail(self, detail_url: str) -> WebDriver:
         if not detail_url.strip():
             raise ValueError("detail_url must not be empty")
         self.start_driver().get(urljoin(f"{self.base_url}/", detail_url))
         self._wait_for(self.selectors.detail)
-        return self.driver.page_source
+        return self.driver
 
-    def iter_book_sources(self, max_pages: int) -> Iterator[str]:
+    def iter_book_sources(self, max_pages: int) -> Iterator[WebDriver]:
         if max_pages < 1:
             raise ValueError("max_pages must be at least 1")
 
