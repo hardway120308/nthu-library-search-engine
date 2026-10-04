@@ -57,7 +57,7 @@ flowchart LR
 
 ```text
 pyproject.toml              # uv workspace root
-scraper/
+src/scraper/
   pyproject.toml            # selenium dependency
   src/scraper/
     __init__.py
@@ -65,26 +65,26 @@ scraper/
     parser.py                # rendered DOM 解析
     normalizer.py            # 欄位清理與 hash
     sync.py                  # 爬蟲結果同步資料庫
-database/
+src/database/
   pyproject.toml            # SQLite package
   src/database/
     __init__.py
     connection.py            # SQLite connection 與 transaction
     repository.py            # CRUD、Upsert、統計
     schema.sql               # SQLite tables、indexes、FTS5
-search/
+src/search/
   pyproject.toml            # database workspace dependency
   src/search/
     __init__.py
     service.py               # 書目搜尋與分頁
-api/
+src/api/
   pyproject.toml            # FastAPI、Uvicorn 與 workspace dependencies
   src/api/
     __init__.py
     main.py                  # FastAPI application factory 與 server
     routes.py                # HTTP route 定義
     schemas.py               # Pydantic request/response schema
-cli/
+src/cli/
   pyproject.toml            # api、database、scraper workspace dependencies
   src/cli/
     __init__.py
@@ -121,17 +121,17 @@ tests/
 
 | Module | 需要的 imports |
 |---|---|
-| `cli/src/cli/main.py` | `argparse`、`logging`、`sys`、`pathlib`，以及五個 workspace packages |
-| `api/src/api/main.py` | `fastapi`、`uvicorn`、routes、database dependencies |
-| `api/src/api/routes.py` | `fastapi`、API schemas、`search.service` |
-| `api/src/api/schemas.py` | `pydantic`、`typing` |
-| `scraper/src/scraper/client.py` | `selenium` 的 WebDriver、WebDriverWait、locator、exceptions，及 `typing` |
-| `scraper/src/scraper/parser.py` | Selenium `WebDriver`、`WebElement`、`By`、`typing` |
-| `scraper/src/scraper/normalizer.py` | Python 內建 `hashlib`、`json`、`re`、`unicodedata` |
-| `scraper/src/scraper/sync.py` | `logging`、client、parser、normalizer、`database.repository` |
-| `database/src/database/connection.py` | `sqlite3`、`contextlib`、`pathlib`、`typing` |
-| `database/src/database/repository.py` | `sqlite3`、`datetime`、`database.connection` |
-| `search/src/search/service.py` | `sqlite3`、`database.repository` |
+| `src/cli/src/cli/main.py` | `argparse`、`logging`、`sys`、`pathlib`，以及五個 workspace packages |
+| `src/api/src/api/main.py` | `fastapi`、`uvicorn`、routes、database dependencies |
+| `src/api/src/api/routes.py` | `fastapi`、API schemas、`search.service` |
+| `src/api/src/api/schemas.py` | `pydantic`、`typing` |
+| `src/scraper/src/scraper/client.py` | `selenium` 的 WebDriver、WebDriverWait、locator、exceptions，及 `typing` |
+| `src/scraper/src/scraper/parser.py` | Selenium `WebDriver`、`WebElement`、`By`、`typing` |
+| `src/scraper/src/scraper/normalizer.py` | Python 內建 `hashlib`、`json`、`re`、`unicodedata` |
+| `src/scraper/src/scraper/sync.py` | `logging`、client、parser、normalizer、`database.repository` |
+| `src/database/src/database/connection.py` | `sqlite3`、`contextlib`、`pathlib`、`typing` |
+| `src/database/src/database/repository.py` | `sqlite3`、`datetime`、`database.connection` |
+| `src/search/src/search/service.py` | `sqlite3`、`database.repository` |
 
 ### 必要的 production dependencies
 
