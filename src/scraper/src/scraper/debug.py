@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 from pathlib import Path
+from typing import TextIO
 
 from selenium.common.exceptions import TimeoutException, WebDriverException
 
@@ -38,6 +39,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--dump-dir", type=Path)
     parser.add_argument(
+        "--output-file",
+        type=Path,
+        help="write each raw book record as one JSON object per line",
+    )
+    parser.add_argument(
         "--detail-retries",
         type=int,
         default=1,
@@ -64,6 +70,7 @@ def run_debug(
     max_books: int,
     headed: bool,
     dump_dir: Path | None = None,
+    output_file: Path | None = None,
     detail_retries: int = 1,
     navigation_retries: int = 3,
     retry_backoff: float = 2,
@@ -86,61 +93,101 @@ def run_debug(
         selectors=NTHU_PARSER_SELECTORS,
     )
     books: list[dict[str, object]] = []
+    output: TextIO | None = None
     try:
+        if output_file is not None:
+            output_file.parent.mkdir(parents=True, exist_ok=True)
+            output = output_file.open("w", encoding="utf-8")
+
         for page_number, rendered_page in enumerate(
             client.iter_book_sources(max_pages), start=1
         ):
             if dump_dir is not None:
-                dump_dir.mkdir(parents=True, exist_ok=True)
-                (dump_dir / f"search-{page_number}.html").write_text(
-                    rendered_page.page_source,
-                    encoding="utf-8",
-                )
+                _write_search_snapshot(dump_dir, page_number, rendered_page.page_source)
 
             for result in parser.parse_search_results(rendered_page):
                 if len(books) >= max_books:
                     return books
                 try:
-                    detail_page = None
-                    for attempt in range(detail_retries + 1):
-                        try:
-                            detail_page = client.fetch_book_detail(result["detail_url"])
-                            break
-                        except (TimeoutException, WebDriverException) as error:
-                            if attempt == detail_retries:
-                                raise
-                            logger.warning(
-                                "Retrying source_id=%s after detail page failure (%d/%d): %s",
-                                result["source_id"],
-                                attempt + 1,
-                                detail_retries,
-                                type(error).__name__,
-                            )
-                    if detail_page is None:
-                        raise RuntimeError("detail page was not loaded")
-                    book = parser.parse_book_detail(
-                        detail_page,
-                        result["source_id"],
-                        result["detail_url"],
+                    book = _fetch_book_detail(
+                        client, parser, result, detail_retries
                     )
                 except (TimeoutException, WebDriverException, ValueError) as error:
-                    print(
-                        f"Skipping source_id={result['source_id']}: "
-                        f"{type(error).__name__}: {error}"
-                    )
+                    _print_failure(result["source_id"], error)
                     if dump_dir is not None:
-                        dump_dir.mkdir(parents=True, exist_ok=True)
-                        source_id = result["source_id"]
-                        (dump_dir / f"detail-failed-{source_id}.html").write_text(
-                            client.driver.page_source,
-                            encoding="utf-8",
+                        _write_detail_failure_snapshot(
+                            dump_dir, result["source_id"], client.driver.page_source
                         )
                     continue
                 books.append(book)
-                print(json.dumps(book, ensure_ascii=False, indent=2))
+                _write_book_record(book, output)
     finally:
+        if output is not None:
+            output.close()
         client.close()
     return books
+
+
+def _fetch_book_detail(
+    client: LibraryClient,
+    parser: LibraryParser,
+    result: dict[str, object],
+    detail_retries: int,
+) -> dict[str, object]:
+    """Fetch and parse one detail page, retrying transient browser failures."""
+    for attempt in range(detail_retries + 1):
+        try:
+            detail_page = client.fetch_book_detail(str(result["detail_url"]))
+            return parser.parse_book_detail(
+                detail_page,
+                str(result["source_id"]),
+                str(result["detail_url"]),
+            )
+        except (TimeoutException, WebDriverException) as error:
+            if attempt == detail_retries:
+                raise
+            logger.warning(
+                "Retrying source_id=%s after detail page failure (%d/%d): %s",
+                result["source_id"],
+                attempt + 1,
+                detail_retries,
+                type(error).__name__,
+            )
+    raise RuntimeError("detail page retry loop ended unexpectedly")
+
+
+def _write_book_record(book: dict[str, object], output: TextIO | None) -> None:
+    """Write one raw record to the terminal and optionally to JSONL."""
+    serialized = json.dumps(book, ensure_ascii=False, indent=2)
+    print(serialized)
+    if output is not None:
+        output.write(json.dumps(book, ensure_ascii=False) + "\n")
+        output.flush()
+
+
+def _write_search_snapshot(
+    dump_dir: Path, page_number: int, page_source: str
+) -> None:
+    dump_dir.mkdir(parents=True, exist_ok=True)
+    (dump_dir / f"search-{page_number}.html").write_text(
+        page_source, encoding="utf-8"
+    )
+
+
+def _write_detail_failure_snapshot(
+    dump_dir: Path, source_id: object, page_source: str
+) -> None:
+    dump_dir.mkdir(parents=True, exist_ok=True)
+    (dump_dir / f"detail-failed-{source_id}.html").write_text(
+        page_source, encoding="utf-8"
+    )
+
+
+def _print_failure(source_id: object, error: Exception) -> None:
+    print(
+        f"Skipping source_id={source_id}: "
+        f"{type(error).__name__}: {error}"
+    )
 
 
 def main() -> int:
@@ -150,6 +197,7 @@ def main() -> int:
         max_books=arguments.max_books,
         headed=arguments.headed,
         dump_dir=arguments.dump_dir,
+        output_file=arguments.output_file,
         detail_retries=arguments.detail_retries,
         navigation_retries=arguments.navigation_retries,
         retry_backoff=arguments.retry_backoff,

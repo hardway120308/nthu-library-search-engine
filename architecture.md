@@ -127,8 +127,8 @@ tests/
 | `src/api/src/api/schemas.py` | `pydantic`、`typing` |
 | `src/scraper/src/scraper/client.py` | `selenium` 的 WebDriver、WebDriverWait、locator、exceptions，及 `typing` |
 | `src/scraper/src/scraper/parser.py` | Selenium `WebDriver`、`WebElement`、`By`、`typing` |
-| `src/scraper/src/scraper/normalizer.py` | Python 內建 `hashlib`、`json`、`re`、`unicodedata` |
-| `src/scraper/src/scraper/sync.py` | `logging`、client、parser、normalizer、`database.repository` |
+| `src/scraper/src/scraper/normalizer.py` | 暫不實作 |
+| `src/scraper/src/scraper/sync.py` | 暫不實作 |
 | `src/database/src/database/connection.py` | `sqlite3`、`contextlib`、`pathlib`、`typing` |
 | `src/database/src/database/repository.py` | `sqlite3`、`datetime`、`database.connection` |
 | `src/search/src/search/service.py` | `sqlite3`、`database.repository` |
@@ -158,8 +158,10 @@ Parser 不需要 `beautifulsoup4`：直接使用 Selenium 的 `WebDriver`/`WebEl
 
 ## 5. 架構檢查結果
 
-- CLI 入口與兩個指令已對應：`crawl` 負責 Selenium 到 SQLite，`api` 負責 FastAPI。
-- `scraper` 的責任邊界正確：client 取頁面、parser 解析 DOM、normalizer 清理資料、sync 協調流程。
+- scraper debug 入口負責 Selenium 抓取，並將原始資料輸出到畫面或 JSONL 文字檔；
+  database、API 與 CLI wiring 暫不實作。
+- `scraper` 的責任邊界正確：client 取頁面、parser 解析 DOM；目前由 debug
+  入口直接輸出原始資料，normalizer 與 database sync 暫不實作。
 - `database` package 已有 connection、schema 與 repository 對應模組。
 - `api` package 已有 `main.py`、`routes.py` 與 `schemas.py` 模板。
 - `search` package 目前只保留介面與 import TODO，符合暫不實作搜尋的範圍。

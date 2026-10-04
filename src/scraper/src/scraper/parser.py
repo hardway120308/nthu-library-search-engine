@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urljoin
-import json
 import re
+import json
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webdriver import WebDriver
@@ -106,7 +106,9 @@ class LibraryParser:
                     "source_id": source_id,
                     "detail_url": urljoin(self.base_url, detail_url),
                     "title": title,
-                    "authors": self._text(self._first(item, self.selectors.result_author)),
+                    "authors": self._text(
+                        self._first(item, self.selectors.result_author)
+                    ),
                     "publish_year": self._text(
                         self._first(item, self.selectors.result_year)
                     ),

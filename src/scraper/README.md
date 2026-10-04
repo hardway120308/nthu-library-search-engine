@@ -44,10 +44,11 @@ finally:
 uv run pytest tests/test_scraper.py -q
 ```
 
-要實際開啟 NTHU Primo 並觀察 Selenium render 後的頁面：
+要實際開啟 NTHU Primo 並將原始抓取資料輸出到畫面與文字檔：
 
 ```bash
-uv run scraper-debug --headed --max-pages 1 --max-books 1 --dump-dir .debug
+uv run scraper-debug --headed --max-pages 1 --max-books 1 \
+  --output-file books.jsonl --dump-dir .debug
 ```
 
 - 不加 `--headed` 時使用 headless Chrome。
@@ -56,6 +57,8 @@ uv run scraper-debug --headed --max-pages 1 --max-books 1 --dump-dir .debug
 - 網路導航錯誤（例如 `ERR_CONNECTION_RESET`）預設重試 3 次，
   使用指數退避 2、4、8 秒；可用 `--navigation-retries` 和 `--retry-backoff` 調整。
 - `--dump-dir` 會保存搜尋頁的 rendered HTML，可用 DevTools 或文字搜尋檢查 selector。
+- `--output-file` 會以 UTF-8 JSON Lines 格式保存原始書目，每行一筆資料；
+  不會經過 normalizer，也不會寫入 database。
 - 詳細頁資料會直接輸出成 JSON；單一本書登入、頁面載入或 selector 失敗時會跳過，
   並在 `--dump-dir` 保存 `detail-failed-<source_id>.html`，不會中止整批。
 
@@ -63,11 +66,7 @@ Detail parser 會將 detail page 欄位映射到下列書目欄位：
 
 `title`、`authors`、`isbn`、`publisher`、`publish_year`、`language`、
 `keywords`、`subjects`、`description`、`edition`、`cover_url` 與
-`availability`。`authors`、`publishers`、`keywords`、`subjects` 會被
-normalizer 轉成去重後的字串陣列，方便寫入關聯表。
-
-出版年份與版本會在 normalizer 階段轉成整數；例如 `2015.` 會變成
-`2015`，`初版` 會變成 `1`。Primo 目前的 detail DOM 通常提供
+`availability`。目前不進行 normalizer 清理；輸出保留 parser 從 Primo DOM 取得的原始欄位。Primo 目前的 detail DOM 通常提供
 `subject`，不一定提供獨立的 `keyword` 欄位，因此沒有來源時
 `keywords` 會是空陣列，不會將主題資料重複冒充關鍵字。
 
@@ -82,8 +81,8 @@ normalizer 轉成去重後的字串陣列，方便寫入關聯表。
 2. Primo metadata component。
 3. `application/ld+json` 結構化資料。
 
-若 detail page 缺少某個欄位，synchronizer 會保留搜尋結果頁已取得的值，
-不會用空值覆蓋它。
+若 detail page 缺少某個欄位，目前會保留 parser 產生的空值或缺漏，
+不會交由 normalizer 或 database 流程補值。
 
 館藏資料會從 `prm-location-items` 解析，輸出 `location`、`status`、
 `call_number` 與原始 `text`；Primo 將部分館藏內容以單行文字呈現時，
