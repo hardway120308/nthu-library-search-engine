@@ -1,18 +1,29 @@
-"""Database connection interface."""
+"""SQLite connection template."""
 
-from pathlib import Path
-from typing import NoReturn
+
+# TODO: import sqlite3
+# TODO: from contextlib import contextmanager
+# TODO: from pathlib import Path
+# TODO: from typing import Iterator, Optional
 
 
 class DatabaseConnection:
-    def __init__(self, database_path: str | Path):
+    # TODO: 保存 SQLite database path。
+
+    def __init__(self, database_path):
+        # TODO: 保存資料庫路徑並準備連線設定。
         raise NotImplementedError
 
-    def connect(self) -> NoReturn:
+    def connect(self):
+        # TODO: 建立 SQLite connection。
+        # TODO: 啟用 foreign keys 與 busy timeout。
         raise NotImplementedError
 
-    def transaction(self) -> NoReturn:
+    def transaction(self):
+        # TODO: 提供 transaction context manager。
+        # TODO: 成功時 commit，例外時 rollback。
         raise NotImplementedError
 
-    def initialize_schema(self) -> NoReturn:
+    def initialize_schema(self):
+        # TODO: 執行 schema.sql。
         raise NotImplementedError
