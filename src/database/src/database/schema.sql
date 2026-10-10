@@ -8,3 +8,16 @@
 -- TODO: 建立 ISBN、title 與 last_seen_at 索引。
 -- TODO: 將 title、authors、publisher、subjects、description 加入全文搜尋。
 -- TODO: 建立 crawl_runs，記錄每次同步的時間、狀態與統計。
+
+CREATE TABLE IF NOT EXISTS books(
+    source_id TEXT PRIMARY KEY,
+    title TEXT,
+    --cover url ???
+    --authors ???
+    --subjects ???
+    publisher TEXT,
+    publish_year INTEGER,
+    edition INTEGER,
+    isbn TEXT,
+    language TEXT
+)
