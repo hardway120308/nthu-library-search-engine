@@ -12,6 +12,7 @@ class DatabaseConnection:
 
     def __init__(self, database_path):
         # TODO: 保存資料庫路徑並準備連線設定。
+        # TODO: 路徑放到環境變數
         raise NotImplementedError
 
     def connect(self):
