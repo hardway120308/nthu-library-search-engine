@@ -111,6 +111,14 @@ class WebClient:
         await self._context.storage_state(path=str(state_path))
         state_path.chmod(0o600)
 
+    async def screenshot(self, path: str | Path) -> None:
+        """Take a screenshot of the current page."""
+        if self._page is None:
+            raise RuntimeError("Browser is not started; call start() first")
+        screenshot_path = Path(path)
+        screenshot_path.parent.mkdir(parents=True, exist_ok=True)
+        await self._page.screenshot(path=str(screenshot_path))
+
     def set_storage_state_path(self, path: str | Path) -> None:
         if self.started:
             raise RuntimeError(

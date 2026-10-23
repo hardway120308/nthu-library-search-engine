@@ -12,6 +12,8 @@ from scraper import WebClient
 Logger = logging.getLogger(__name__)
 ResultT = TypeVar("ResultT")
 TIMEOUT_EXCEPTIONS = (PlaywrightTimeoutError, TimeoutError)
+SCROLL_POLL_INTERVAL_MS = 1000
+SCROLL_STABLE_ROUNDS = 4
 
 
 class Fetcher:
@@ -94,7 +96,7 @@ class Fetcher:
 
         for _ in range(200):
             previous_metrics = cast(
-                dict[str, int],
+                dict[str, int | bool],
                 await page.evaluate(
                     """() => {
                         const root = document.scrollingElement;
@@ -103,6 +105,13 @@ class Fetcher:
                             resultCount: document.querySelectorAll(
                                 'a[href*="docid"]'
                             ).length,
+                            loading: Array.from(document.querySelectorAll(
+                                '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
+                            )).some((element) => {
+                                const style = window.getComputedStyle(element);
+                                return style.display !== "none"
+                                    && style.visibility !== "hidden";
+                            }),
                         };
                     }"""
                 ),
@@ -110,13 +119,13 @@ class Fetcher:
             await page.evaluate(
                 """() => {
                     const distance = Math.max(window.innerHeight * 0.65, 300);
-                    window.scrollBy({ top: distance, behavior: "smooth" });
+                    window.scrollBy({ top: distance, behavior: "auto" });
                 }"""
             )
-            await page.wait_for_timeout(700)
+            await page.wait_for_timeout(SCROLL_POLL_INTERVAL_MS)
 
             current_metrics = cast(
-                dict[str, int],
+                dict[str, int | bool],
                 await page.evaluate(
                     """() => {
                         const root = document.scrollingElement;
@@ -125,6 +134,13 @@ class Fetcher:
                             resultCount: document.querySelectorAll(
                                 'a[href*="docid"]'
                             ).length,
+                            loading: Array.from(document.querySelectorAll(
+                                '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
+                            )).some((element) => {
+                                const style = window.getComputedStyle(element);
+                                return style.display !== "none"
+                                    && style.visibility !== "hidden";
+                            }),
                         };
                     }"""
                 ),
@@ -142,11 +158,11 @@ class Fetcher:
                 current_metrics["height"] > previous_metrics["height"]
                 or current_metrics["resultCount"] > previous_metrics["resultCount"]
             )
-            if data_grew or not at_bottom:
+            if data_grew or not at_bottom or current_metrics["loading"]:
                 stable_rounds = 0
             else:
                 stable_rounds += 1
-                if stable_rounds >= 4:
+                if stable_rounds >= SCROLL_STABLE_ROUNDS:
                     return
 
         raise TimeoutError("Infinite-scroll page did not reach a stable state")
@@ -218,7 +234,6 @@ class SearchListFetcher(Fetcher):
         # Click the button to change results count
         button_50 = self.client.page.locator("div.bulks-options button").last
         await button_50.click()
-        await self._scroll_to_bottom_once()
 
     async def next_page(self) -> None:
         """Go to the next page of search results"""
@@ -231,14 +246,7 @@ class SearchListFetcher(Fetcher):
     async def has_next_page(self) -> bool:
         """Return whether the search page exposes an actionable next button."""
         button = self.client.page.locator("div.counter-next > a").first
-        if await button.count() == 0:
-            return False
-        if not await button.is_visible():
-            return False
-        if await button.get_attribute("aria-disabled") == "true":
-            return False
-        class_name = await button.get_attribute("class") or ""
-        return "disabled" not in class_name.split()
+        return await button.count() != 0
 
     async def _next_page_once(self) -> None:
         button = self.client.page.locator("div.counter-next > a").first
@@ -249,7 +257,6 @@ class SearchListFetcher(Fetcher):
         """Get search results from the current page"""
 
         async def operation() -> list[str]:
-            await self._scroll_to_bottom_once()
             await self._wait_for_selector_once("div#searchResultsContainer", 10000)
             link_elements = await self.client.page.locator("a").all()
             results: list[str] = []
