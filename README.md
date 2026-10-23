@@ -1,156 +1,84 @@
-# nthu-library-search-engine
-Final Project of "Introduction to Programming I"
+# NTHU Library Search Engine
 
-## Library login
+## 安裝
 
-Do not copy session cookies into source code. Create a private Playwright
-storage-state file by completing the normal login flow in a visible browser:
+```bash
+uv sync
+```
+
+首次使用前，先建立 NTHU 登入狀態：
 
 ```bash
 uv run python -m scraper.auth
 ```
 
-The command opens the NTHU library page. Complete the login yourself, wait
-until the library page is displayed, and press Enter in the terminal. The
-state is saved to `.auth/nthu-storage-state.json`, which is ignored by Git.
-The file contains credentials and must not be shared.
+請在開啟的瀏覽器中完成登入，回到終端機按 Enter。登入狀態預設儲存於：
 
-Load that state in the scraper:
-
-```python
-client = WebClient()
-await client.login()
-try:
-    fetcher = SearchListFetcher(client)
-    await fetcher.visit()
-    results = await fetcher.get_results()
-finally:
-    await client.close()
+```text
+.auth/nthu-storage-state.json
 ```
 
-`login()` uses `.auth/nthu-storage-state.json` by default. A custom state file
-can be supplied when needed:
+請勿將此檔案提交或分享。登入狀態失效時，重新執行登入指令即可。
 
-```python
-client = WebClient()
-await client.login("/path/to/nthu-storage-state.json")
-try:
-    ...
-finally:
-    await client.close()
-```
-
-The saved session can expire. If the site redirects to login again, rerun the
-login command. This flow does not bypass CAPTCHA or other access controls.
-
-`WebClient` uses a visible browser by default. When used as an async context
-manager, it opens the library page before the fetcher starts, so you can see
-the login page and the subsequent crawl:
-
-```python
-async with WebClient() as client:
-    fetcher = SearchListFetcher(client)
-    await fetcher.visit()
-```
-
-Complete login before starting the fetcher if the saved session has expired.
-Fetcher retries only wait and retry; they do not reload the page or open a
-second login browser.
-
-For the library's infinite-scroll results, the fetcher scrolls in small
-overlapping viewport-sized steps without animation so the browser can process
-each request deterministically. After every step it waits one second, checks
-both `scrollHeight` and the number of result links, and checks visible loading
-indicators (`aria-busy`, progress bars, loading elements, and spinners). It
-stops only after four consecutive one-second checks at the bottom with no
-growth and no visible loading indicator. It fails explicitly if the page never
-stabilizes, which prevents a slow response from being mistaken for the end of
-the result set.
-
-## Fetcher timeout retry
-
-All public operations on `SearchListFetcher` and `BookDetailFetcher` retry
-Playwright timeouts through the shared `Fetcher._run_with_retry` policy.
-Non-timeout exceptions are not retried and the final timeout is re-raised.
-The defaults are two retries (three total attempts), a 0.5 second initial
-delay, and exponential backoff with a factor of 2.
-
-Configure the policy when creating a fetcher:
-
-```python
-fetcher = SearchListFetcher(
-    client,
-    max_retries=3,
-    retry_delay=1.0,
-    backoff_factor=2.0,
-)
-```
-
-`max_retries=0` disables retries. Each retry reloads the current page before
-the next attempt, which is useful when a timed-out Playwright action left the
-page in a stale state. The retry boundary surrounds one complete operation
-(`visit`, `next_page`, `get_results`, or `get_details`), so nested calls do
-not multiply the configured retry count.
-
-Before the final retry, the fetcher pauses and asks the user to inspect or
-complete login in the already-open browser. Press Enter in the terminal to
-continue the final retry. This pause is not shown when no retry remains.
-
-## Persisting fetched book IDs
-
-Fetcher results can be passed to a `CrawlSynchronizer` implementation. The
-text implementation appends one unique book ID per line and skips IDs that are
-already present:
-
-```python
-from scraper.sync import TextFileSynchronizer
-
-synchronizer = TextFileSynchronizer("data/book_ids.txt")
-results = await fetcher.get_results()
-synchronizer.sync(results)
-```
-
-`SQLiteSynchronizer` currently defines the persistence boundary but raises
-`NotImplementedError` until the database schema and repository are ready.
-
-## CLI crawl command
-
-The CLI entrypoint creates a `WebClient`, runs `SearchListFetcher`, and sends
-each page of book IDs to `TextFileSynchronizer`:
+## 執行爬蟲
 
 ```bash
 uv run nthu-library-search-engine crawl
 ```
 
-By default this crawls all available result pages and writes to
-`data/book_ids.txt`. The crawler stops when a page has no book IDs or when the
-next-page button is missing or disabled. Common options are:
+預設值：
+
+| 選項 | 預設值 | 說明 |
+|---|---|---|
+| `--output` | `data/book_ids.txt` | 儲存 book ID 的文字檔 |
+| `--storage-state` | `.auth/nthu-storage-state.json` | Playwright 登入狀態 |
+| `--log-level` | `INFO` | 終端機 log 等級 |
+| `--headless` | 關閉 | 是否以無頭模式執行瀏覽器 |
+
+程式會自動爬取所有可用頁面，直到沒有下一頁或沒有新的 book ID。
+同一個 book ID 不會重複寫入輸出檔案。
+
+### 指定輸出檔案
 
 ```bash
 uv run nthu-library-search-engine crawl \
-  --output data/book_ids.txt \
-  --storage-state .auth/nthu-storage-state.json
+  --output data/my_book_ids.txt
 ```
 
-The CLI displays crawl progress and retry warnings in the terminal. Use
-`--log-level` to control verbosity:
+### 指定登入狀態檔
+
+```bash
+uv run nthu-library-search-engine crawl \
+  --storage-state /path/to/nthu-storage-state.json
+```
+
+### 使用無頭模式
+
+確認登入狀態檔有效後，可以使用：
+
+```bash
+uv run nthu-library-search-engine crawl --headless
+```
+
+### 調整 log 顯示等級
+
+可用等級為 `DEBUG`、`INFO`、`WARNING`、`ERROR`：
 
 ```bash
 uv run nthu-library-search-engine crawl --log-level DEBUG
 uv run nthu-library-search-engine crawl --log-level WARNING
 ```
 
-Available levels are `DEBUG`, `INFO` (default), `WARNING`, and `ERROR`.
+### 中斷爬蟲
 
-Use `--headless` only after a valid Playwright storage-state file has been
-created:
+執行中按下 `Ctrl+C` 會關閉瀏覽器並結束程式。
+
+如果爬蟲遇到 timeout，在最後一次 retry 前會暫停，讓使用者檢查或登入
+已開啟的瀏覽器。完成後回到終端機按 Enter 繼續。
+
+## 查看指令說明
 
 ```bash
-uv run nthu-library-search-engine crawl --headless
+uv run nthu-library-search-engine --help
+uv run nthu-library-search-engine crawl --help
 ```
-
-For the initial login, run `uv run python -m scraper.auth`, then use the
-saved storage-state file with the crawl command. The command returns a
-non-zero exit code and logs an error if crawling fails. Run
-`uv run nthu-library-search-engine --help` or
-`uv run nthu-library-search-engine crawl --help` for all options.
