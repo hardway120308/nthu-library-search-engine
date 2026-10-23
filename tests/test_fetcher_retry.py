@@ -4,6 +4,7 @@ from typing import cast
 import pytest
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
+import scraper.fetcher as fetcher_module
 from scraper import WebClient
 from scraper.fetcher import Fetcher
 
@@ -58,21 +59,38 @@ class DummyFetcher(Fetcher):
 
 
 @pytest.mark.asyncio
-async def test_retry_repeats_timeout_until_operation_succeeds() -> None:
+async def test_retry_repeats_timeout_until_operation_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     client = FakeClient()
     client.page.timeout_calls = 2
     fetcher = DummyFetcher(client, max_retries=2, retry_delay=0)
+    prompts: list[str] = []
+
+    async def fake_to_thread(function: object, prompt: str) -> None:
+        assert function is input
+        prompts.append(prompt)
+
+    monkeypatch.setattr(fetcher_module.asyncio, "to_thread", fake_to_thread)
 
     await fetcher.wait_for_selector("selector", timeout=100)
 
     assert client.page.wait_for_selector_calls == 3
+    assert len(prompts) == 1
 
 
 @pytest.mark.asyncio
-async def test_retry_raises_timeout_after_max_retries() -> None:
+async def test_retry_raises_timeout_after_max_retries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     client = FakeClient()
     client.page.timeout_calls = 2
     fetcher = DummyFetcher(client, max_retries=1, retry_delay=0)
+
+    async def fake_to_thread(function: object, prompt: str) -> None:
+        assert function is input
+
+    monkeypatch.setattr(fetcher_module.asyncio, "to_thread", fake_to_thread)
 
     with pytest.raises(PlaywrightTimeoutError):
         await fetcher.wait_for_selector("selector", timeout=100)

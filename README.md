@@ -92,6 +92,10 @@ page in a stale state. The retry boundary surrounds one complete operation
 (`visit`, `next_page`, `get_results`, or `get_details`), so nested calls do
 not multiply the configured retry count.
 
+Before the final retry, the fetcher pauses and asks the user to inspect or
+complete login in the already-open browser. Press Enter in the terminal to
+continue the final retry. This pause is not shown when no retry remains.
+
 ## Persisting fetched book IDs
 
 Fetcher results can be passed to a `CrawlSynchronizer` implementation. The

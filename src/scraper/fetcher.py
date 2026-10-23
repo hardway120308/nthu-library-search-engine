@@ -69,6 +69,17 @@ class Fetcher:
                     self.max_retries + 1,
                     delay,
                 )
+                if attempt + 1 == self.max_retries:
+                    Logger.warning(
+                        "Final retry for '%s' is ready. "
+                        "Check or log in through the open browser, then press Enter.",
+                        operation_name,
+                    )
+                    await asyncio.to_thread(
+                        input,
+                        "請檢查或登入已開啟的瀏覽器，完成後按 Enter 繼續最後一次重試...",
+                    )
+
                 if delay:
                     await asyncio.sleep(delay)
 
