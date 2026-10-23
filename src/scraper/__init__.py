@@ -1,4 +1,3 @@
-"""Scraper workspace package."""
+"""Public API for the NTHU library scraper."""
 
-
-# TODO: 視需要暴露 scraper public interfaces。
+from .client import WebClient as WebClient

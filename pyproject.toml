@@ -5,14 +5,13 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "selenium>=4.49.0",
+    "asyncio>=4.0.0",
+    "playwright>=1.64.0",
+    "pytest-asyncio>=1.4.0",
 ]
 
 [project.scripts]
 nthu-library-search-engine = "nthu_library_search_engine:main"
-
-[tool.uv.workspace]
-members = ["src/api", "src/cli", "src/database", "src/scraper", "src/search"]
 
 [dependency-groups]
 dev = [
@@ -22,3 +21,9 @@ dev = [
 [build-system]
 requires = ["uv_build>=0.12.22,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+log_cli = true
+log_cli_level = "INFO"
+log_cli_format = "%(asctime)s [%(levelname)8s] %(message)s (%(filename)s:%(lineno)s)"
+log_cli_date_format = "%Y-%m-%d %H:%M:%S"
