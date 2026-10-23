@@ -67,12 +67,6 @@ class Fetcher:
                     self.max_retries + 1,
                     delay,
                 )
-                try:
-                    await self.client.page.reload()
-                except TIMEOUT_EXCEPTIONS:
-                    Logger.warning(
-                        "Reload after timeout also timed out; continuing with retry"
-                    )
                 if delay:
                     await asyncio.sleep(delay)
 
@@ -88,6 +82,7 @@ class Fetcher:
 
     async def _scroll_to_bottom(self) -> None:
         """Scroll to the bottom of the page"""
+
         async def operation() -> None:
             await self._scroll_to_bottom_once()
 
@@ -102,6 +97,7 @@ class Fetcher:
 
     async def _wait_for_selector(self, selector: str, timeout: int = 10000) -> None:
         """Wait for the given selector to appear on the page"""
+
         async def operation() -> None:
             await self._wait_for_selector_once(selector, timeout)
 
@@ -143,6 +139,7 @@ class SearchListFetcher(Fetcher):
 
     async def visit(self) -> None:
         """Visit the search result page"""
+
         async def operation() -> None:
             await self._visit(self.URL)
             await self._scroll_to_bottom_once()
@@ -152,6 +149,7 @@ class SearchListFetcher(Fetcher):
 
     async def change_results_count_per_page(self) -> None:
         """Change the number of results displayed per page to 50"""
+
         async def operation() -> None:
             await self._change_results_count_per_page_once()
 
@@ -168,6 +166,8 @@ class SearchListFetcher(Fetcher):
 
     async def next_page(self) -> None:
         """Go to the next page of search results"""
+        await asyncio.sleep(5)  # Add a small delay to avoid rapid navigation
+
         async def operation() -> None:
             await self._next_page_once()
 
@@ -180,13 +180,14 @@ class SearchListFetcher(Fetcher):
 
     async def get_results(self) -> list[str]:
         """Get search results from the current page"""
+
         async def operation() -> list[str]:
             await self._wait_for_selector_once("div#searchResultsContainer", 10000)
             link_elements = await self.client.page.locator("a").all()
             results: list[str] = []
             for link in link_elements:
                 href = await link.get_attribute("href")
-                if href and "fulldisplay" in href:
+                if href and "docid" in href:
                     match = re.search(r"docid=([^&]+)", href)
                     if match:
                         results.append(match.group(1))
@@ -195,7 +196,9 @@ class SearchListFetcher(Fetcher):
                         raise ValueError(f"Could not find docid in href: {href}")
             return results
 
-        return await self._run_with_retry(operation, operation_name="search.get_results")
+        return await self._run_with_retry(
+            operation, operation_name="search.get_results"
+        )
 
 
 class BookDetailFetcher(Fetcher):
@@ -234,6 +237,7 @@ class BookDetailFetcher(Fetcher):
 
     async def visit(self) -> None:
         """Visit the book detail page"""
+
         async def operation() -> None:
             await self._visit(self.get_url())
             await self._wait_for_selector_once("#item-details > div > div", 10000)
@@ -242,6 +246,7 @@ class BookDetailFetcher(Fetcher):
 
     async def get_details(self) -> dict[str, str]:
         """Get the book's details from the current page"""
+
         async def operation() -> dict[str, str]:
             details: dict[str, str] = {}
             detail_elements = await self.client.page.locator(
@@ -250,9 +255,9 @@ class BookDetailFetcher(Fetcher):
             for detail in detail_elements:
                 text = (await detail.inner_text()).split("\n")
                 Logger.warning(text)
-                details[text[0].strip()] = "\n".join(
-                    line.strip() for line in text[1:]
-                )
+                details[text[0].strip()] = "\n".join(line.strip() for line in text[1:])
             return details
 
-        return await self._run_with_retry(operation, operation_name="book_detail.get_details")
+        return await self._run_with_retry(
+            operation, operation_name="book_detail.get_details"
+        )

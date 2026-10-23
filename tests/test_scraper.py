@@ -43,8 +43,10 @@ async def test_fetch_search_page():
             Logger.info(f"Phase {i + 1} started")
             results = await fetcher.get_results()
             assert len(results) > 0, "Results should not be empty"
+            previous_books_count = len(book_ids)
             book_ids.update(results)
-            Logger.info(f"Phase {i + 1} results: {len(results)} items")
+            delta_books_count = len(book_ids) - previous_books_count
+            Logger.info(f"Phase {i + 1} added {delta_books_count} new unique book IDs")
             await fetcher.next_page()
 
         Logger.info(f"Total unique book IDs fetched: {len(book_ids)}")

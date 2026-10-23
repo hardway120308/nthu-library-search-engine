@@ -1,6 +1,32 @@
 # nthu-library-search-engine
 Final Project of "Introduction to Programming I"
 
+## Library login
+
+Do not copy session cookies into source code. Create a private Playwright
+storage-state file by completing the normal login flow in a visible browser:
+
+```bash
+uv run python -m scraper.auth
+```
+
+The command opens the NTHU library page. Complete the login yourself, wait
+until the library page is displayed, and press Enter in the terminal. The
+state is saved to `.auth/nthu-storage-state.json`, which is ignored by Git.
+The file contains credentials and must not be shared.
+
+Load that state in the scraper:
+
+```python
+async with WebClient(
+    storage_state_path=".auth/nthu-storage-state.json"
+) as client:
+    ...
+```
+
+The saved session can expire. If the site redirects to login again, rerun the
+login command. This flow does not bypass CAPTCHA or other access controls.
+
 ## Fetcher timeout retry
 
 All public operations on `SearchListFetcher` and `BookDetailFetcher` retry
