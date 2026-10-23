@@ -3,7 +3,7 @@ import logging
 import re
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
@@ -89,12 +89,67 @@ class Fetcher:
         await self._run_with_retry(operation, operation_name="scroll_to_bottom")
 
     async def _scroll_to_bottom_once(self) -> None:
-        await self.client.page.evaluate(
-            """() => {
-            window.scrollTo(0, document.body.scrollHeight);
-        }"""
-        )
-        await asyncio.sleep(3)  # Wait for any lazy-loaded content to load
+        page = self.client.page
+        stable_rounds = 0
+
+        for _ in range(200):
+            previous_metrics = cast(
+                dict[str, int],
+                await page.evaluate(
+                    """() => {
+                        const root = document.scrollingElement;
+                        return {
+                            height: root?.scrollHeight ?? 0,
+                            resultCount: document.querySelectorAll(
+                                'a[href*="docid"]'
+                            ).length,
+                        };
+                    }"""
+                ),
+            )
+            await page.evaluate(
+                """() => {
+                    const distance = Math.max(window.innerHeight * 0.65, 300);
+                    window.scrollBy({ top: distance, behavior: "smooth" });
+                }"""
+            )
+            await page.wait_for_timeout(700)
+
+            current_metrics = cast(
+                dict[str, int],
+                await page.evaluate(
+                    """() => {
+                        const root = document.scrollingElement;
+                        return {
+                            height: root?.scrollHeight ?? 0,
+                            resultCount: document.querySelectorAll(
+                                'a[href*="docid"]'
+                            ).length,
+                        };
+                    }"""
+                ),
+            )
+            at_bottom = await page.evaluate(
+                """() => {
+                    const root = document.scrollingElement;
+                    return root !== null
+                        && root.scrollTop + window.innerHeight
+                            >= root.scrollHeight - 4;
+                }"""
+            )
+
+            data_grew = (
+                current_metrics["height"] > previous_metrics["height"]
+                or current_metrics["resultCount"] > previous_metrics["resultCount"]
+            )
+            if data_grew or not at_bottom:
+                stable_rounds = 0
+            else:
+                stable_rounds += 1
+                if stable_rounds >= 4:
+                    return
+
+        raise TimeoutError("Infinite-scroll page did not reach a stable state")
 
     async def _wait_for_selector(self, selector: str, timeout: int = 10000) -> None:
         """Wait for the given selector to appear on the page"""
@@ -167,7 +222,6 @@ class SearchListFetcher(Fetcher):
 
     async def next_page(self) -> None:
         """Go to the next page of search results"""
-        await asyncio.sleep(2)  # Add a small delay to avoid rapid navigation
 
         async def operation() -> None:
             await self._next_page_once()
@@ -183,6 +237,7 @@ class SearchListFetcher(Fetcher):
         """Get search results from the current page"""
 
         async def operation() -> list[str]:
+            await self._scroll_to_bottom_once()
             await self._wait_for_selector_once("div#searchResultsContainer", 10000)
             link_elements = await self.client.page.locator("a").all()
             results: list[str] = []

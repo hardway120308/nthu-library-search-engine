@@ -57,6 +57,13 @@ Complete login before starting the fetcher if the saved session has expired.
 Fetcher retries only wait and retry; they do not reload the page or open a
 second login browser.
 
+For the library's infinite-scroll results, the fetcher scrolls in small
+overlapping viewport-sized steps with smooth browser scrolling. Each step
+waits through Playwright for the browser to process lazy-loading, then checks
+both `scrollHeight` and the number of result links. It stops only after four
+consecutive checks at the bottom without either metric growing, and fails
+explicitly if the page never stabilizes.
+
 ## Fetcher timeout retry
 
 All public operations on `SearchListFetcher` and `BookDetailFetcher` retry
