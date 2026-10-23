@@ -1,0 +1,95 @@
+from collections.abc import Awaitable, Callable
+from typing import cast
+
+import pytest
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
+from scraper import WebClient
+from scraper.fetcher import Fetcher
+
+
+class FakePage:
+    def __init__(self) -> None:
+        self.reload_count = 0
+        self.wait_for_selector_calls = 0
+        self.timeout_calls = 0
+
+    async def reload(self) -> None:
+        self.reload_count += 1
+
+    async def wait_for_selector(self, selector: str, timeout: int) -> None:
+        assert selector == "selector"
+        assert timeout == 100
+        self.wait_for_selector_calls += 1
+        if self.wait_for_selector_calls <= self.timeout_calls:
+            raise PlaywrightTimeoutError("timed out")
+
+
+class FakeClient:
+    def __init__(self) -> None:
+        self.page = FakePage()
+
+
+class DummyFetcher(Fetcher):
+    def __init__(
+        self,
+        client: FakeClient,
+        *,
+        max_retries: int,
+        retry_delay: float,
+    ) -> None:
+        super().__init__(
+            cast(WebClient, client),
+            max_retries=max_retries,
+            retry_delay=retry_delay,
+        )
+
+    def get_url(self) -> str:
+        return "https://example.test"
+
+    async def wait_for_selector(self, selector: str, timeout: int) -> None:
+        await self._wait_for_selector(selector, timeout)
+
+    async def run(self, operation: Callable[[], Awaitable[object]]) -> object:
+        return await self._run_with_retry(
+            operation,
+            operation_name="test",
+        )
+
+
+@pytest.mark.asyncio
+async def test_retry_repeats_timeout_until_operation_succeeds() -> None:
+    client = FakeClient()
+    client.page.timeout_calls = 2
+    fetcher = DummyFetcher(client, max_retries=2, retry_delay=0)
+
+    await fetcher.wait_for_selector("selector", timeout=100)
+
+    assert client.page.wait_for_selector_calls == 3
+
+
+@pytest.mark.asyncio
+async def test_retry_raises_timeout_after_max_retries() -> None:
+    client = FakeClient()
+    client.page.timeout_calls = 2
+    fetcher = DummyFetcher(client, max_retries=1, retry_delay=0)
+
+    with pytest.raises(PlaywrightTimeoutError):
+        await fetcher.wait_for_selector("selector", timeout=100)
+
+    assert client.page.wait_for_selector_calls == 2
+
+
+@pytest.mark.asyncio
+async def test_retry_does_not_catch_unrelated_errors() -> None:
+    client = FakeClient()
+    fetcher = DummyFetcher(client, max_retries=2, retry_delay=0)
+    error = ValueError("invalid result")
+
+    async def operation() -> None:
+        raise error
+
+    with pytest.raises(ValueError, match="invalid result"):
+        await fetcher.run(operation)
+
+    assert client.page.reload_count == 0
