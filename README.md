@@ -88,3 +88,52 @@ the next attempt, which is useful when a timed-out Playwright action left the
 page in a stale state. The retry boundary surrounds one complete operation
 (`visit`, `next_page`, `get_results`, or `get_details`), so nested calls do
 not multiply the configured retry count.
+
+## Persisting fetched book IDs
+
+Fetcher results can be passed to a `CrawlSynchronizer` implementation. The
+text implementation appends one unique book ID per line and skips IDs that are
+already present:
+
+```python
+from scraper.sync import TextFileSynchronizer
+
+synchronizer = TextFileSynchronizer("data/book_ids.txt")
+results = await fetcher.get_results()
+synchronizer.sync(results)
+```
+
+`SQLiteSynchronizer` currently defines the persistence boundary but raises
+`NotImplementedError` until the database schema and repository are ready.
+
+## CLI crawl command
+
+The CLI entrypoint creates a `WebClient`, runs `SearchListFetcher`, and sends
+each page of book IDs to `TextFileSynchronizer`:
+
+```bash
+uv run nthu-library-search-engine crawl
+```
+
+By default this crawls one page and writes to `data/book_ids.txt`. Common
+options are:
+
+```bash
+uv run nthu-library-search-engine crawl \
+  --max-pages 10 \
+  --output data/book_ids.txt \
+  --storage-state .auth/nthu-storage-state.json
+```
+
+Use `--headless` only after a valid Playwright storage-state file has been
+created:
+
+```bash
+uv run nthu-library-search-engine crawl --max-pages 10 --headless
+```
+
+For the initial login, run `uv run python -m scraper.auth`, then use the
+saved storage-state file with the crawl command. The command returns a
+non-zero exit code and logs an error if crawling fails. Run
+`uv run nthu-library-search-engine --help` or
+`uv run nthu-library-search-engine crawl --help` for all options.
