@@ -1,12 +1,17 @@
+import asyncio
 import logging
 import re
 from abc import abstractmethod
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
 
-from playwright.async_api import TimeoutError
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from scraper import WebClient
 
 Logger = logging.getLogger(__name__)
+ResultT = TypeVar("ResultT")
+TIMEOUT_EXCEPTIONS = (PlaywrightTimeoutError, TimeoutError)
 
 
 class Fetcher:
@@ -15,8 +20,63 @@ class Fetcher:
         """抽象方法：子類別必須實作此方法"""
         raise NotImplementedError("Subclasses must implement get_url() method")
 
-    def __init__(self, client: WebClient) -> None:
+    def __init__(
+        self,
+        client: WebClient,
+        *,
+        max_retries: int = 2,
+        retry_delay: float = 0.5,
+        backoff_factor: float = 2.0,
+    ) -> None:
+        if max_retries < 0:
+            raise ValueError("max_retries must be non-negative")
+        if retry_delay < 0:
+            raise ValueError("retry_delay must be non-negative")
+        if backoff_factor < 1:
+            raise ValueError("backoff_factor must be at least 1")
+
         self.client = client
+        self.max_retries = max_retries
+        self.retry_delay = retry_delay
+        self.backoff_factor = backoff_factor
+
+    async def _run_with_retry(
+        self,
+        operation: Callable[[], Awaitable[ResultT]],
+        *,
+        operation_name: str,
+    ) -> ResultT:
+        """Run an operation again when Playwright reports a timeout."""
+        for attempt in range(self.max_retries + 1):
+            try:
+                return await operation()
+            except TIMEOUT_EXCEPTIONS:
+                if attempt == self.max_retries:
+                    Logger.error(
+                        "Operation '%s' timed out after %d attempt(s)",
+                        operation_name,
+                        attempt + 1,
+                    )
+                    raise
+
+                delay = self.retry_delay * (self.backoff_factor**attempt)
+                Logger.warning(
+                    "Operation '%s' timed out; retrying attempt %d/%d in %.2f seconds",
+                    operation_name,
+                    attempt + 2,
+                    self.max_retries + 1,
+                    delay,
+                )
+                try:
+                    await self.client.page.reload()
+                except TIMEOUT_EXCEPTIONS:
+                    Logger.warning(
+                        "Reload after timeout also timed out; continuing with retry"
+                    )
+                if delay:
+                    await asyncio.sleep(delay)
+
+        raise RuntimeError("Retry loop exited unexpectedly")
 
     def show_url(self) -> str:
         """Return the current page's URL"""
@@ -28,6 +88,12 @@ class Fetcher:
 
     async def _scroll_to_bottom(self) -> None:
         """Scroll to the bottom of the page"""
+        async def operation() -> None:
+            await self._scroll_to_bottom_once()
+
+        await self._run_with_retry(operation, operation_name="scroll_to_bottom")
+
+    async def _scroll_to_bottom_once(self) -> None:
         await self.client.page.evaluate(
             """() => {
             window.scrollTo(0, document.body.scrollHeight);
@@ -36,15 +102,16 @@ class Fetcher:
 
     async def _wait_for_selector(self, selector: str, timeout: int = 10000) -> None:
         """Wait for the given selector to appear on the page"""
-        try:
-            await self.client.page.wait_for_selector(selector, timeout=timeout)
-        except TimeoutError as _:
-            # retry once if timeout occurs
-            Logger.warning(
-                f"Timeout occurred while waiting for selector '{selector}'. Retrying..."
-            )
-            await self.client.page.reload()
-            await self.client.page.wait_for_selector(selector, timeout=timeout)
+        async def operation() -> None:
+            await self._wait_for_selector_once(selector, timeout)
+
+        await self._run_with_retry(
+            operation,
+            operation_name=f"wait_for_selector({selector!r})",
+        )
+
+    async def _wait_for_selector_once(self, selector: str, timeout: int) -> None:
+        await self.client.page.wait_for_selector(selector, timeout=timeout)
 
 
 class SearchListFetcher(Fetcher):
@@ -55,8 +122,20 @@ class SearchListFetcher(Fetcher):
         "&vid=886UST_NTHU:886UST_NTHU&mfacet=rtype,include,books,1&mfacet=lang,include,eng,1&mfacet=lang,include,chi,1&lang=zh-tw&offset=0"
     )
 
-    def __init__(self, client: WebClient) -> None:
-        super().__init__(client)
+    def __init__(
+        self,
+        client: WebClient,
+        *,
+        max_retries: int = 2,
+        retry_delay: float = 0.5,
+        backoff_factor: float = 2.0,
+    ) -> None:
+        super().__init__(
+            client,
+            max_retries=max_retries,
+            retry_delay=retry_delay,
+            backoff_factor=backoff_factor,
+        )
 
     def get_url(self) -> str:
         """Return the current page's URL"""
@@ -64,62 +143,59 @@ class SearchListFetcher(Fetcher):
 
     async def visit(self) -> None:
         """Visit the search result page"""
-        await super()._visit(self.URL)
-        await super()._scroll_to_bottom()
-        await self.change_results_count_per_page()
+        async def operation() -> None:
+            await self._visit(self.URL)
+            await self._scroll_to_bottom_once()
+            await self._change_results_count_per_page_once()
+
+        await self._run_with_retry(operation, operation_name="search.visit")
 
     async def change_results_count_per_page(self) -> None:
         """Change the number of results displayed per page to 50"""
-        try:
-            # Click the button to change results count
-            button_50 = self.client.page.locator("div.bulks-options button").last
-            await button_50.click()
-        except TimeoutError as _:
-            # reload page and retry once if timeout occurs
-            Logger.warning(
-                "Timeout occurred while trying to change results count. Retrying..."
-            )
-            await self.client.page.reload()
-            button_50 = self.client.page.locator("div.bulks-options button").last
-            await button_50.click()
-        finally:
-            await super()._scroll_to_bottom()
+        async def operation() -> None:
+            await self._change_results_count_per_page_once()
+
+        await self._run_with_retry(
+            operation,
+            operation_name="search.change_results_count_per_page",
+        )
+
+    async def _change_results_count_per_page_once(self) -> None:
+        # Click the button to change results count
+        button_50 = self.client.page.locator("div.bulks-options button").last
+        await button_50.click()
+        await self._scroll_to_bottom_once()
 
     async def next_page(self) -> None:
         """Go to the next page of search results"""
-        try:
-            button = self.client.page.locator("div.counter-next > a").first
-            await button.click()
-        except TimeoutError as _:
-            # reload page and retry once if timeout occurs
-            Logger.warning(
-                "Timeout occurred while trying to go to the next page. Retrying..."
-            )
-            await self.client.page.reload()
-            button = self.client.page.locator("div.counter-next > a").first
-            await button.click()
-        finally:
-            await super()._scroll_to_bottom()
+        async def operation() -> None:
+            await self._next_page_once()
+
+        await self._run_with_retry(operation, operation_name="search.next_page")
+
+    async def _next_page_once(self) -> None:
+        button = self.client.page.locator("div.counter-next > a").first
+        await button.click()
+        await self._scroll_to_bottom_once()
 
     async def get_results(self) -> list[str]:
         """Get search results from the current page"""
-        # wait 10 seconds for the search result container to appear, if not, raise an error
-        await super()._wait_for_selector("div#searchResultsContainer")
-        # Locate all anchor elements
-        link_elements = await self.client.page.locator("a").all()
-        results: list[str] = []
-        for link in link_elements:
-            href = await link.get_attribute("href")
-            # just return book detail url
-            if href and "fulldisplay" in href:
-                # use regex to find docid=xxxxxx in the href
-                match = re.search(r"docid=([^&]+)", href)
-                if match:
-                    results.append(match.group(1))
-                else:
-                    Logger.error(f"Could not find docid in href: {href}")
-                    raise ValueError(f"Could not find docid in href: {href}")
-        return results
+        async def operation() -> list[str]:
+            await self._wait_for_selector_once("div#searchResultsContainer", 10000)
+            link_elements = await self.client.page.locator("a").all()
+            results: list[str] = []
+            for link in link_elements:
+                href = await link.get_attribute("href")
+                if href and "fulldisplay" in href:
+                    match = re.search(r"docid=([^&]+)", href)
+                    if match:
+                        results.append(match.group(1))
+                    else:
+                        Logger.error(f"Could not find docid in href: {href}")
+                        raise ValueError(f"Could not find docid in href: {href}")
+            return results
+
+        return await self._run_with_retry(operation, operation_name="search.get_results")
 
 
 class BookDetailFetcher(Fetcher):
@@ -135,8 +211,21 @@ class BookDetailFetcher(Fetcher):
         """Return the book ID"""
         return self._book_id
 
-    def __init__(self, client: WebClient, book_id: str) -> None:
-        super().__init__(client)
+    def __init__(
+        self,
+        client: WebClient,
+        book_id: str,
+        *,
+        max_retries: int = 2,
+        retry_delay: float = 0.5,
+        backoff_factor: float = 2.0,
+    ) -> None:
+        super().__init__(
+            client,
+            max_retries=max_retries,
+            retry_delay=retry_delay,
+            backoff_factor=backoff_factor,
+        )
         self._book_id = book_id
 
     def get_url(self) -> str:
@@ -145,19 +234,25 @@ class BookDetailFetcher(Fetcher):
 
     async def visit(self) -> None:
         """Visit the book detail page"""
-        await super()._visit(self.get_url())
-        await super()._wait_for_selector("#item-details > div > div")
+        async def operation() -> None:
+            await self._visit(self.get_url())
+            await self._wait_for_selector_once("#item-details > div > div", 10000)
+
+        await self._run_with_retry(operation, operation_name="book_detail.visit")
 
     async def get_details(self) -> dict[str, str]:
         """Get the book's details from the current page"""
-        details: dict[str, str] = {}
-        # Locate all div elements with class "detail"
-        detail_elements = await self.client.page.locator(
-            "#item-details > div > div"
-        ).all()
-        for detail in detail_elements:
-            text = await detail.inner_text()
-            text = text.split("\n")
-            Logger.warning(text)
-            details[text[0].strip()] = "\n".join([line.strip() for line in text[1:]])
-        return details
+        async def operation() -> dict[str, str]:
+            details: dict[str, str] = {}
+            detail_elements = await self.client.page.locator(
+                "#item-details > div > div"
+            ).all()
+            for detail in detail_elements:
+                text = (await detail.inner_text()).split("\n")
+                Logger.warning(text)
+                details[text[0].strip()] = "\n".join(
+                    line.strip() for line in text[1:]
+                )
+            return details
+
+        return await self._run_with_retry(operation, operation_name="book_detail.get_details")
