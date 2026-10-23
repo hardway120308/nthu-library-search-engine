@@ -20,7 +20,6 @@ class CrawlResult:
 async def crawl_book_ids(
     output_path: str | Path,
     *,
-    max_pages: int = 1,
     headless: bool = False,
     storage_state_path: str | Path | None = DEFAULT_AUTH_STATE_PATH,
     client_factory: Callable[..., WebClient] = WebClient,
@@ -32,9 +31,6 @@ async def crawl_book_ids(
     applications. The default implementation creates and closes a
     :class:`WebClient` and uses :class:`TextFileSynchronizer`.
     """
-    if max_pages < 1:
-        raise ValueError("max_pages must be at least 1")
-
     client = client_factory(
         headless=headless,
         storage_state_path=storage_state_path,
@@ -46,17 +42,17 @@ async def crawl_book_ids(
     try:
         fetcher = SearchListFetcher(client)
         await fetcher.visit()
-        for page_number in range(max_pages):
+        while True:
             results = await fetcher.get_results()
+            if not results:
+                break
             book_id_synchronizer.sync(results)
             unique_book_ids.update(results)
             pages_crawled += 1
 
-            if page_number + 1 < max_pages:
-                try:
-                    await fetcher.next_page()
-                except StopIteration:
-                    break
+            if not await fetcher.has_next_page():
+                break
+            await fetcher.next_page()
     finally:
         await client.close()
 

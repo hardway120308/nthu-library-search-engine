@@ -10,8 +10,6 @@ def _unique_book_ids(book_ids: Iterable[str]) -> list[str]:
     unique_ids: list[str] = []
     seen: set[str] = set()
     for book_id in book_ids:
-        if not isinstance(book_id, str):
-            raise TypeError("book_ids must contain only strings")
         book_id = book_id.strip()
         if not book_id:
             raise ValueError("book_ids must not contain empty values")

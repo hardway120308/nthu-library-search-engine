@@ -27,6 +27,9 @@ class FakeFetcher:
     async def get_results(self) -> list[str]:
         return self.pages[self.page_index]
 
+    async def has_next_page(self) -> bool:
+        return self.page_index + 1 < len(self.pages)
+
     async def next_page(self) -> None:
         self.page_index += 1
 
@@ -41,7 +44,6 @@ async def test_crawl_book_ids_creates_client_crawls_and_closes(
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
-        max_pages=2,
         client_factory=lambda **kwargs: client,
     )
 
@@ -52,19 +54,30 @@ async def test_crawl_book_ids_creates_client_crawls_and_closes(
 
 
 @pytest.mark.asyncio
-async def test_crawl_book_ids_validates_max_pages(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="max_pages"):
-        await entrypoint.crawl_book_ids(tmp_path / "book_ids.txt", max_pages=0)
+async def test_crawl_book_ids_stops_when_results_are_empty(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient()
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", FakeFetcher)
+    FakeFetcher.pages = [["book-1"], []]
+
+    result = await entrypoint.crawl_book_ids(
+        tmp_path / "book_ids.txt",
+        client_factory=lambda **kwargs: client,
+    )
+
+    assert result.pages_crawled == 1
+    assert result.book_ids_found == 1
 
 
 def test_cli_parser_has_crawl_options() -> None:
     from cli.main import build_argument_parser
 
     arguments = build_argument_parser().parse_args(
-        ["crawl", "--output", "ids.txt", "--max-pages", "3", "--headless"]
+        ["crawl", "--output", "ids.txt", "--headless"]
     )
 
     assert arguments.command == "crawl"
     assert arguments.output == Path("ids.txt")
-    assert arguments.max_pages == 3
     assert arguments.headless

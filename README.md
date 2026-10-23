@@ -115,12 +115,12 @@ each page of book IDs to `TextFileSynchronizer`:
 uv run nthu-library-search-engine crawl
 ```
 
-By default this crawls one page and writes to `data/book_ids.txt`. Common
-options are:
+By default this crawls all available result pages and writes to
+`data/book_ids.txt`. The crawler stops when a page has no book IDs or when the
+next-page button is missing or disabled. Common options are:
 
 ```bash
 uv run nthu-library-search-engine crawl \
-  --max-pages 10 \
   --output data/book_ids.txt \
   --storage-state .auth/nthu-storage-state.json
 ```
@@ -129,7 +129,7 @@ Use `--headless` only after a valid Playwright storage-state file has been
 created:
 
 ```bash
-uv run nthu-library-search-engine crawl --max-pages 10 --headless
+uv run nthu-library-search-engine crawl --headless
 ```
 
 For the initial login, run `uv run python -m scraper.auth`, then use the

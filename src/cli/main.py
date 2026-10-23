@@ -27,12 +27,6 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="text file for one book ID per line (default: data/book_ids.txt)",
     )
     crawl_parser.add_argument(
-        "--max-pages",
-        type=int,
-        default=1,
-        help="maximum number of result pages to crawl (default: 1)",
-    )
-    crawl_parser.add_argument(
         "--storage-state",
         type=Path,
         default=Path(".auth/nthu-storage-state.json"),
@@ -51,7 +45,6 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
         result = asyncio.run(
             crawl_book_ids(
                 arguments.output,
-                max_pages=arguments.max_pages,
                 headless=arguments.headless,
                 storage_state_path=arguments.storage_state,
             )

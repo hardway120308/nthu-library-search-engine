@@ -228,6 +228,18 @@ class SearchListFetcher(Fetcher):
 
         await self._run_with_retry(operation, operation_name="search.next_page")
 
+    async def has_next_page(self) -> bool:
+        """Return whether the search page exposes an actionable next button."""
+        button = self.client.page.locator("div.counter-next > a").first
+        if await button.count() == 0:
+            return False
+        if not await button.is_visible():
+            return False
+        if await button.get_attribute("aria-disabled") == "true":
+            return False
+        class_name = await button.get_attribute("class") or ""
+        return "disabled" not in class_name.split()
+
     async def _next_page_once(self) -> None:
         button = self.client.page.locator("div.counter-next > a").first
         await button.click()
