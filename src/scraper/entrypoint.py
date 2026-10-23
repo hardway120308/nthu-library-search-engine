@@ -2,11 +2,14 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 
 from .client import DEFAULT_AUTH_STATE_PATH, WebClient
 from .fetcher import SearchListFetcher
 from .sync import CrawlSynchronizer, TextFileSynchronizer
+
+Logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -45,13 +48,22 @@ async def crawl_book_ids(
         while True:
             results = await fetcher.get_results()
             if not results:
+                Logger.info("No book IDs found on page %d; stopping.", pages_crawled + 1)
                 break
             book_id_synchronizer.sync(results)
             unique_book_ids.update(results)
             pages_crawled += 1
+            Logger.info(
+                "Fetched page %d: %d book ID(s), %d unique total.",
+                pages_crawled,
+                len(results),
+                len(unique_book_ids),
+            )
 
             if not await fetcher.has_next_page():
+                Logger.info("No next page available; crawl complete.")
                 break
+            Logger.debug("Moving to page %d.", pages_crawled + 1)
             await fetcher.next_page()
     finally:
         await client.close()

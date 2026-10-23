@@ -58,11 +58,14 @@ Fetcher retries only wait and retry; they do not reload the page or open a
 second login browser.
 
 For the library's infinite-scroll results, the fetcher scrolls in small
-overlapping viewport-sized steps with smooth browser scrolling. Each step
-waits through Playwright for the browser to process lazy-loading, then checks
-both `scrollHeight` and the number of result links. It stops only after four
-consecutive checks at the bottom without either metric growing, and fails
-explicitly if the page never stabilizes.
+overlapping viewport-sized steps without animation so the browser can process
+each request deterministically. After every step it waits one second, checks
+both `scrollHeight` and the number of result links, and checks visible loading
+indicators (`aria-busy`, progress bars, loading elements, and spinners). It
+stops only after four consecutive one-second checks at the bottom with no
+growth and no visible loading indicator. It fails explicitly if the page never
+stabilizes, which prevents a slow response from being mistaken for the end of
+the result set.
 
 ## Fetcher timeout retry
 
@@ -124,6 +127,16 @@ uv run nthu-library-search-engine crawl \
   --output data/book_ids.txt \
   --storage-state .auth/nthu-storage-state.json
 ```
+
+The CLI displays crawl progress and retry warnings in the terminal. Use
+`--log-level` to control verbosity:
+
+```bash
+uv run nthu-library-search-engine crawl --log-level DEBUG
+uv run nthu-library-search-engine crawl --log-level WARNING
+```
+
+Available levels are `DEBUG`, `INFO` (default), `WARNING`, and `ERROR`.
 
 Use `--headless` only after a valid Playwright storage-state file has been
 created:

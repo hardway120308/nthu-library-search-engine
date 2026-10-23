@@ -8,6 +8,17 @@ from pathlib import Path
 from scraper.entrypoint import crawl_book_ids
 
 Logger = logging.getLogger(__name__)
+LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+
+
+def configure_logging(level: str) -> None:
+    """Configure terminal logging for CLI commands."""
+    logging.basicConfig(
+        level=getattr(logging, level),
+        format=LOG_FORMAT,
+        datefmt="%Y-%m-%d %H:%M:%S",
+        force=True,
+    )
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -37,10 +48,17 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run Chromium without opening a visible browser",
     )
+    crawl_parser.add_argument(
+        "--log-level",
+        choices=("DEBUG", "INFO", "WARNING", "ERROR"),
+        default="INFO",
+        help="logging verbosity (default: INFO)",
+    )
     return parser
 
 
 def run_crawl_command(arguments: argparse.Namespace) -> int:
+    configure_logging(arguments.log_level)
     try:
         result = asyncio.run(
             crawl_book_ids(
@@ -49,6 +67,9 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
                 storage_state_path=arguments.storage_state,
             )
         )
+    except KeyboardInterrupt:
+        Logger.info("Crawl interrupted; browser shut down.")
+        return 130
     except (OSError, RuntimeError, ValueError) as error:
         Logger.error("Crawl failed: %s", error)
         return 1
