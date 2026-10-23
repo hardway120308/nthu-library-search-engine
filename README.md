@@ -26,6 +26,8 @@ uv run python -m scraper.auth
 uv run nthu-library-search-engine crawl
 ```
 
+不能使用headless，因爲每次清大圖書館會讓你登出，所以需要在terminal外面的瀏覽器時刻監視，確保保持在登入狀態。
+
 預設值：
 
 | 選項 | 預設值 | 說明 |
@@ -50,14 +52,6 @@ uv run nthu-library-search-engine crawl \
 ```bash
 uv run nthu-library-search-engine crawl \
   --storage-state /path/to/nthu-storage-state.json
-```
-
-### 使用無頭模式
-
-確認登入狀態檔有效後，可以使用：
-
-```bash
-uv run nthu-library-search-engine crawl --headless
 ```
 
 ### 調整 log 顯示等級
