@@ -66,7 +66,6 @@ async def test_retry_repeats_timeout_until_operation_succeeds() -> None:
     await fetcher.wait_for_selector("selector", timeout=100)
 
     assert client.page.wait_for_selector_calls == 3
-    assert client.page.reload_count == 2
 
 
 @pytest.mark.asyncio
@@ -79,7 +78,6 @@ async def test_retry_raises_timeout_after_max_retries() -> None:
         await fetcher.wait_for_selector("selector", timeout=100)
 
     assert client.page.wait_for_selector_calls == 2
-    assert client.page.reload_count == 1
 
 
 @pytest.mark.asyncio

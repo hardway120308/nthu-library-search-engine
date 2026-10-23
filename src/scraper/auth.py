@@ -15,11 +15,14 @@ SEARCH_URL = (
 
 async def create_storage_state(output_path: Path) -> None:
     """Open a visible browser and save the state after the user logs in."""
-    async with WebClient(headless=False) as client:
+    client = WebClient(headless=False, storage_state_path=None)
+    try:
         await client.goto(SEARCH_URL)
         print("請在開啟的瀏覽器中完成 NTHU 登入。")
         await asyncio.to_thread(input, "確認已登入並看到圖書館頁面後按 Enter...")
         await client.save_storage_state(output_path)
+    finally:
+        await client.close()
     print(f"登入狀態已儲存至 {output_path}")
 
 

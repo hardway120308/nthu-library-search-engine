@@ -94,6 +94,7 @@ class Fetcher:
             window.scrollTo(0, document.body.scrollHeight);
         }"""
         )
+        await asyncio.sleep(3)  # Wait for any lazy-loaded content to load
 
     async def _wait_for_selector(self, selector: str, timeout: int = 10000) -> None:
         """Wait for the given selector to appear on the page"""
@@ -166,7 +167,7 @@ class SearchListFetcher(Fetcher):
 
     async def next_page(self) -> None:
         """Go to the next page of search results"""
-        await asyncio.sleep(5)  # Add a small delay to avoid rapid navigation
+        await asyncio.sleep(2)  # Add a small delay to avoid rapid navigation
 
         async def operation() -> None:
             await self._next_page_once()

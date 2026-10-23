@@ -18,14 +18,44 @@ The file contains credentials and must not be shared.
 Load that state in the scraper:
 
 ```python
-async with WebClient(
-    storage_state_path=".auth/nthu-storage-state.json"
-) as client:
+client = WebClient()
+await client.login()
+try:
+    fetcher = SearchListFetcher(client)
+    await fetcher.visit()
+    results = await fetcher.get_results()
+finally:
+    await client.close()
+```
+
+`login()` uses `.auth/nthu-storage-state.json` by default. A custom state file
+can be supplied when needed:
+
+```python
+client = WebClient()
+await client.login("/path/to/nthu-storage-state.json")
+try:
     ...
+finally:
+    await client.close()
 ```
 
 The saved session can expire. If the site redirects to login again, rerun the
 login command. This flow does not bypass CAPTCHA or other access controls.
+
+`WebClient` uses a visible browser by default. When used as an async context
+manager, it opens the library page before the fetcher starts, so you can see
+the login page and the subsequent crawl:
+
+```python
+async with WebClient() as client:
+    fetcher = SearchListFetcher(client)
+    await fetcher.visit()
+```
+
+Complete login before starting the fetcher if the saved session has expired.
+Fetcher retries only wait and retry; they do not reload the page or open a
+second login browser.
 
 ## Fetcher timeout retry
 
