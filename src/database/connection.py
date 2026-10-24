@@ -1,24 +1,34 @@
 """SQLite connection template."""
 
 
-# TODO: import sqlite3
-# TODO: from contextlib import contextmanager
-# TODO: from pathlib import Path
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
 # TODO: from typing import Iterator, Optional
 
 
 class DatabaseConnection:
-    # TODO: 保存 SQLite database path。
 
-    def __init__(self, database_path):
-        # TODO: 保存資料庫路徑並準備連線設定。
-        # TODO: 路徑放到環境變數
-        raise NotImplementedError
+    def __init__(self, database_path: str):
+        cur_file_path = Path(__file__)
+        project_root_path = cur_file_path.parent.parent
+        database_absolute_path = project_root_path / database_path
 
-    def connect(self):
+        self.database_path = database_absolute_path
+
+    @contextmanager
+    def connect(self) -> sqlite3.Connection:
         # TODO: 建立 SQLite connection。
         # TODO: 啟用 foreign keys 與 busy timeout。
-        raise NotImplementedError
+        try:
+            primitive_conn = sqlite3.connect(self.database_path, timeout= 3)
+            primitive_conn.execute("PRAGMA foreign_keys = ON")
+
+            yield primitive_conn
+
+        finally:
+            primitive_conn.close()
 
     def transaction(self):
         # TODO: 提供 transaction context manager。
