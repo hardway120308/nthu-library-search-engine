@@ -4,8 +4,9 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from types import TracebackType
 
-# TODO: from typing import Iterator, Optional
+#:TODO from typing import Iterator, Optional
 
 
 class DatabaseConnection:
@@ -16,25 +17,34 @@ class DatabaseConnection:
         database_absolute_path = project_root_path / database_path
 
         self.database_path = database_absolute_path
+        self.raw_conn = None
+
+    def __enter__(self):
+        # do I need to change busy timeout?
+        self.raw_conn = sqlite3.connect(self.database_path, timeout= 3)
+        self.raw_conn.execute("PRAGMA foreign_keys = ON")
+
+        yield self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None
+    ):
+
+        if self.raw_conn:
+            self.raw_conn.close()
 
     @contextmanager
-    def connect(self) -> sqlite3.Connection:
-        # TODO: 建立 SQLite connection。
-        # TODO: 啟用 foreign keys 與 busy timeout。
-        try:
-            primitive_conn = sqlite3.connect(self.database_path, timeout= 3)
-            primitive_conn.execute("PRAGMA foreign_keys = ON")
-
-            yield primitive_conn
-
-        finally:
-            primitive_conn.close()
-
     def transaction(self):
         # TODO: 提供 transaction context manager。
         # TODO: 成功時 commit，例外時 rollback。
         raise NotImplementedError
 
     def initialize_schema(self):
-        # TODO: 執行 schema.sql。
-        raise NotImplementedError
+        with open("schema.sql", 'r') as f:
+            script = f.read()
+
+        cursor = self.raw_conn.cursor()
+        cursor.executescript(script)
