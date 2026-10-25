@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>搜尋頁面</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    body {
+      background-color: #f7f9fb;
+      font-family: sans-serif;
+      display: flex;
+      justify-content: center;
+      padding-top: 80px;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      width: 400px;
+      text-align: center;
+    }
+    input {
+      width: 70%;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      outline: none;
+    }
+    button {
+      padding: 10px 15px;
+      font-size: 16px;
+      background-color: #42b883;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #33a06f;
+    }
+    .result-box {
+      margin-top: 25px;
+      padding: 15px;
+      background-color: #eef2f5;
+      border-radius: 6px;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="container">
+    <h2>搜尋測試</h2>
+    <input v-model="inputWord" placeholder="請輸入關鍵字...">
+    <button @click="searchSomething">搜尋</button>
+    <div v-if="hasSearched" class="result-box">
+      <p><strong>你剛剛搜尋的關鍵字是：</strong></p>
+      <p style="color: #42b883; font-size: 18px;">{{ currentWord }}</p>
+      <p style="color: gray; font-size: 13px;">（目前還沒處理後端）</p>
+    </div>
+  </div>
+  <script>
+    const { createApp, ref } = Vue;
+    createApp({
+      setup() {
+        const inputWord = ref('');    
+        const currentWord = ref('');    
+        const hasSearched = ref(false); 
+        const searchSomething = () => {
+          //pass
+          if (inputWord.value.trim() === '') {
+            alert('請先輸入關鍵字');
+            return;
+          }
+
+          currentWord.value = inputWord.value;
+          hasSearched.value = true;
+        };
+        return {
+          inputWord,
+          currentWord,
+          hasSearched,
+          searchSomething
+        };
+      }
+    }).mount('#app');
+  </script>
+
+</body>
+</html>
