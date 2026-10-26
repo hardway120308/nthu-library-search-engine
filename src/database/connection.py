@@ -6,8 +6,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import TracebackType
 
-#:TODO from typing import Iterator, Optional
-
 
 class DatabaseConnection:
 
@@ -19,9 +17,9 @@ class DatabaseConnection:
         self.database_path = database_absolute_path
         self.raw_conn = None
 
-    def __enter__(self):
+    def __enter__(self) -> sqlite3.Connection:
         # do I need to change busy timeout?
-        self.raw_conn = sqlite3.connect(self.database_path, timeout= 3)
+        self.raw_conn = sqlite3.connect(self.database_path, timeout= 3, autocommmit= False)
         self.raw_conn.execute("PRAGMA foreign_keys = ON")
 
         yield self
@@ -37,10 +35,19 @@ class DatabaseConnection:
             self.raw_conn.close()
 
     @contextmanager
-    def transaction(self):
-        # TODO: 提供 transaction context manager。
-        # TODO: 成功時 commit，例外時 rollback。
-        raise NotImplementedError
+    def transaction(self) -> sqlite3.Cursor:
+        try:
+            cursor = self.raw_conn.cursor()
+            yield cursor
+
+            self.raw_conn.commit()
+
+        except Exception:
+            self.raw_conn.rollback()
+            raise
+
+        finally:
+            cursor.close()
 
     def initialize_schema(self):
         with open("schema.sql", 'r') as f:
@@ -48,3 +55,5 @@ class DatabaseConnection:
 
         cursor = self.raw_conn.cursor()
         cursor.executescript(script)
+        self.raw_conn.commit()
+
