@@ -10,6 +10,9 @@ from types import TracebackType
 class DatabaseConnection:
 
     def __init__(self, database_path: str):
+        """
+        convert the relative path into absolue path
+        """
         cur_file_path = Path(__file__)
         project_root_path = cur_file_path.parent.parent
         database_absolute_path = project_root_path / database_path
@@ -18,8 +21,11 @@ class DatabaseConnection:
         self.raw_conn = None
 
     def __enter__(self) -> sqlite3.Connection:
-        # do I need to change busy timeout?
-        self.raw_conn = sqlite3.connect(self.database_path, timeout= 3, autocommmit= False)
+        """
+        context manager for DatabaseConnection,
+        create connection and set foreign key and stop autocommit to manage transactions on our own
+        """
+        self.raw_conn = sqlite3.connect(self.database_path, autocommmit= False)
         self.raw_conn.execute("PRAGMA foreign_keys = ON")
 
         yield self
@@ -30,12 +36,20 @@ class DatabaseConnection:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None
     ):
+        """
+        context manager for DatabaseConnection,
+        close connection when exit
+        """
 
         if self.raw_conn:
             self.raw_conn.close()
 
     @contextmanager
     def transaction(self) -> sqlite3.Cursor:
+        """
+        context manager for transaction,
+        create cursor and commit when execute normally, rollback when exception occur
+        """
         try:
             cursor = self.raw_conn.cursor()
             yield cursor
@@ -50,6 +64,9 @@ class DatabaseConnection:
             cursor.close()
 
     def initialize_schema(self):
+        """
+        execute the command in schema.sql
+        """
         with open("schema.sql", 'r') as f:
             script = f.read()
 
