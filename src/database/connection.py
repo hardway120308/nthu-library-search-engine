@@ -1,6 +1,5 @@
 """SQLite connection template."""
 
-
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -12,9 +11,10 @@ class DatabaseConnection:
     def __init__(self, database_path: str):
         """
         convert the relative path into absolue path
+        and store it
         """
         cur_file_path = Path(__file__)
-        project_root_path = cur_file_path.parent.parent
+        project_root_path = cur_file_path.parent.parent.parent
         database_absolute_path = project_root_path / database_path
 
         self.database_path = database_absolute_path
@@ -25,10 +25,10 @@ class DatabaseConnection:
         context manager for DatabaseConnection,
         create connection and set foreign key and stop autocommit to manage transactions on our own
         """
-        self.raw_conn = sqlite3.connect(self.database_path, autocommmit= False)
+        self.raw_conn = sqlite3.connect(self.database_path, autocommit= False)
         self.raw_conn.execute("PRAGMA foreign_keys = ON")
 
-        yield self
+        return self
 
     def __exit__(
         self,
@@ -67,7 +67,10 @@ class DatabaseConnection:
         """
         execute the command in schema.sql
         """
-        with open("schema.sql", 'r') as f:
+        cur_file_path = Path(__file__)
+        project_root_path = cur_file_path.parent.parent.parent
+        schema_path = project_root_path / "src/database/schema.sql"
+        with open(schema_path, 'r') as f:
             script = f.read()
 
         cursor = self.raw_conn.cursor()
