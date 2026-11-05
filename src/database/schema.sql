@@ -9,17 +9,18 @@
 -- TODO: 建立 crawl_runs，記錄每次同步的時間、狀態與統計。
 
 CREATE TABLE IF NOT EXISTS publishers(
-    id TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY,
     name TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS authors(
-    id TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY,
     name TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS books(
-    id TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY,
+    source_id TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL,
     cover TEXT UNIQUE,
     publish_year INTEGER NOT NULL,
@@ -31,22 +32,25 @@ CREATE TABLE IF NOT EXISTS books(
 );
 
 CREATE TABLE IF NOT EXISTS book_authors(
-    book_id TEXT NOT NULL,
-    author_id TEXT NOT NULL,
+    book_id INTEGER NOT NULL,
+    author_id INTEGER NOT NULL,
     PRIMARY KEY(book_id, author_id),
     FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE,
     FOREIGN KEY(author_id) REFERENCES authors(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS subjects(
-    id TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY,
     name TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS book_subjects(
-    book_id TEXT NOT NULL,
-    subject_id TEXT NOT NULL,
+    book_id INTEGER NOT NULL,
+    subject_id INTEGER NOT NULL,
     PRIMARY KEY(book_id, subject_id),
     FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE,
     FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_books_source_id ON books(source_id);
+
