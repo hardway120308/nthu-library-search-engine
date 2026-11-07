@@ -10,7 +10,7 @@
       font-family: sans-serif;
       display: flex;
       justify-content: center;
-      padding-top: 80px;
+      padding-top: 50px;
       margin: 0;
     }
     .container {
@@ -18,11 +18,15 @@
       padding: 30px;
       border-radius: 12px;
       box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-      width: 400px;
-      text-align: center;
+      width: 550px;
+    }
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
     }
     input {
-      width: 70%;
+      flex: 1;
       padding: 10px;
       font-size: 16px;
       border: 1px solid #ccc;
@@ -30,7 +34,7 @@
       outline: none;
     }
     button {
-      padding: 10px 15px;
+      padding: 10px 20px;
       font-size: 16px;
       background-color: #42b883;
       color: white;
@@ -38,51 +42,108 @@
       border-radius: 6px;
       cursor: pointer;
     }
-    button:hover {
-      background-color: #33a06f;
+    button:disabled {
+      background-color: #a8d5c2;
+      cursor: not-allowed;
     }
-    .result-box {
-      margin-top: 25px;
+    .status-msg {
+      margin: 15px 0;
+      color: #666;
+    }
+    .book-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .book-card {
       padding: 15px;
-      background-color: #eef2f5;
-      border-radius: 6px;
-      text-align: left;
+      border: 1px solid #e1e8ed;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      background-color: #fafbfc;
+    }
+    .book-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2c3e50;
+      margin-bottom: 6px;
+    }
+    .book-author {
+      font-size: 14px;
+      color: #555;
     }
   </style>
 </head>
 <body>
   <div id="app" class="container">
-    <h2>搜尋測試</h2>
-    <input v-model="inputWord" placeholder="請輸入關鍵字...">
-    <button @click="searchSomething">搜尋</button>
-    <div v-if="hasSearched" class="result-box">
-      <p><strong>你剛剛搜尋的關鍵字是：</strong></p>
-      <p style="color: #42b883; font-size: 18px;">{{ currentWord }}</p>
-      <p style="color: gray; font-size: 13px;">（目前還沒處理後端）</p>
+    <h2>搜尋頁面</h2>
+    <div class="search-bar">
+      <input 
+        v-model="keyword" 
+        @keyup.enter="searchBooks" 
+        placeholder="請輸入書名"
+      >
+      <button :disabled="isLoading" @click="searchBooks">
+        {{ isLoading ? '搜尋中...' : '搜尋' }}
+      </button>
     </div>
+    <!-- 狀態-->
+    <div v-if="isLoading" class="status-msg">連線資料庫查詢中，請稍候...</div>
+    <div v-else-if="errorMessage" class="status-msg" style="color: red;">{{ errorMessage }}</div>
+    <div v-else-if="hasSearched && books.length === 0" class="status-msg">查無相關書籍，請換個關鍵字試試。</div>
+    <!-- 書籍清單 -->
+    <ul v-if="books.length > 0" class="book-list">
+      <li v-for="book in books" :key="book.id" class="book-card">
+        <div class="book-title">{{ book.title }}</div>
+        <div class="book-author">作者：{{ book.author || '未知' }}</div>
+      </li>
+    </ul>
   </div>
+
   <script>
     const { createApp, ref } = Vue;
     createApp({
       setup() {
-        const inputWord = ref('');    
-        const currentWord = ref('');    
-        const hasSearched = ref(false); 
-        const searchSomething = () => {
-          //pass
-          if (inputWord.value.trim() === '') {
-            alert('請先輸入關鍵字');
+        const keyword = ref('');
+        const books = ref([]);        
+        const isLoading = ref(false);    
+        const hasSearched = ref(false);  
+        const errorMessage = ref('');    
+        const searchBooks = async () => {
+          const query = keyword.value.trim();
+          if (!query) {
+            alert('請先輸入關鍵字！');
             return;
           }
-
-          currentWord.value = inputWord.value;
+          isLoading.value = true;
+          errorMessage.value = '';
           hasSearched.value = true;
+
+          try {
+            // TO-DO api 連結const apiUrl
+            const response = await fetch(apiUrl);
+            if (!response.ok) {
+              throw new Error(`伺服器回應錯誤 (狀態碼: ${response.status})`);
+            }
+            const data = await response.json();
+            //TO-DO 不知傳進來的值為字典或字串
+            books.value = Array.isArray(data) ? data : (data.results || []);
+          } catch (error) {
+            console.error('API 串接錯誤：', error);
+            errorMessage.value = '無法連線到資料庫伺服器，請確認後端是否有正常啟動。';
+            books.value = [];
+          } finally {
+            isLoading.value = false;
+          }
         };
+
         return {
-          inputWord,
-          currentWord,
+          keyword,
+          books,
+          isLoading,
           hasSearched,
-          searchSomething
+          errorMessage,
+          searchBooks
         };
       }
     }).mount('#app');
