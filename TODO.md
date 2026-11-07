@@ -5,8 +5,8 @@
 - [ ] `src/database/src/database/repository.py`：完成書目與同步紀錄的 CRUD、`source_id` Upsert、`raw_hash` 比對及統計查詢。
 - [ ] `src/scraper/src/scraper/client.py`：完成 Selenium WebDriver、headless 設定、AJAX 等待、分頁、詳細頁載入與 browser 關閉。
 - [ ] `src/scraper/src/scraper/parser.py`：使用 Selenium DOM API 解析書目欄位、館藏狀態、館藏位置與詳細頁連結。
-- [ ] `src/scraper/src/scraper/normalizer.py`、`sync.py`：保留未實作介面，暫不進行資料清理或資料庫同步。
-- [ ] `src/cli/src/cli/main.py`：完成 `crawl` 與 `api` 指令，建立跨 package dependencies。
+- [ ] `src/scraper/src/scraper/normalizer.py`、`sync.py`：完成資料清理，並實作 SQLite synchronizer。
+- [ ] `src/cli/src/cli/main.py`：完成 `api` 指令，建立跨 package dependencies。
 - [ ] `src/api/src/api/main.py`、`routes.py`、`schemas.py`：完成 FastAPI app、health/statistics/book API 與 response schema。
 - [ ] `src/search/src/search/service.py`：完成書目搜尋服務與 SQLite FTS5 查詢。
 - [ ] `frontend/src/services/api.js`、`frontend/src/App.vue`、`frontend/src/components/`：完成搜尋 API 呼叫、搜尋表單、結果列表、載入狀態與分頁介面。
