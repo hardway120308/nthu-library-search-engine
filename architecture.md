@@ -26,7 +26,7 @@ flowchart LR
 | :--------------------- | :------------------------------ |
 | Python 3.11+           | 執行爬蟲與 API                  |
 | `requests`             | 只有直接呼叫圖書館 API 時才需要 |
-| `selenium`             | 模擬瀏覽器並等待 AJAX 內容載入  |
+| `playwright`           | 模擬瀏覽器並等待 AJAX 內容載入  |
 | Python 內建 `argparse` | 解析 `crawl` 與 `api` 指令參數  |
 | Python 內建 `logging`  | 記錄爬蟲與 API 啟動資訊         |
 | Python 內建 `pathlib`  | 處理 database 與設定檔路徑      |
@@ -58,10 +58,11 @@ flowchart LR
 ```text
 pyproject.toml              # uv workspace root
 src/scraper/
-  pyproject.toml            # selenium dependency
+  pyproject.toml            # Playwright dependency
   src/scraper/
     __init__.py
-    client.py                # Selenium WebDriver 與 AJAX 等待
+    client.py                # Playwright browser lifecycle (start/goto/click/close)
+    fetcher.py               # 搜尋與詳細頁 navigation、retry、等待
     parser.py                # rendered DOM 解析
     normalizer.py            # 欄位清理與 hash
     sync.py                  # 爬蟲結果同步資料庫
@@ -125,8 +126,8 @@ tests/
 | `src/api/src/api/main.py` | `fastapi`、`uvicorn`、routes、database dependencies |
 | `src/api/src/api/routes.py` | `fastapi`、API schemas、`search.service` |
 | `src/api/src/api/schemas.py` | `pydantic`、`typing` |
-| `src/scraper/src/scraper/client.py` | `selenium` 的 WebDriver、WebDriverWait、locator、exceptions，及 `typing` |
-| `src/scraper/src/scraper/parser.py` | Selenium `WebDriver`、`WebElement`、`By`、`typing` |
+| `src/scraper/src/scraper/client.py` | Playwright async `Page`、locator、exceptions，及 `typing` |
+| `src/scraper/src/scraper/parser.py` | Playwright `Page`、`Locator`、`typing` |
 | `src/scraper/src/scraper/normalizer.py` | 暫不實作 |
 | `src/scraper/src/scraper/sync.py` | 暫不實作 |
 | `src/database/src/database/connection.py` | `sqlite3`、`contextlib`、`pathlib`、`typing` |
@@ -136,7 +137,7 @@ tests/
 ### 必要的 production dependencies
 
 ```text
-selenium
+playwright
 fastapi
 uvicorn[standard]
 pydantic
@@ -152,13 +153,13 @@ python-dotenv          # 只有使用 .env 設定時才需要
 rich                   # 只改善 CLI 輸出，可延後
 ```
 
-`argparse`、`logging`、`pathlib`、`sys`、`sqlite3`、`hashlib`、`json`、`re`、`unicodedata`、`contextlib`、`datetime` 與 `typing` 都是 Python 標準庫，不需要加入 requirements。
+`argparse`、`asyncio`、`logging`、`pathlib`、`sys`、`sqlite3`、`hashlib`、`json`、`re`、`unicodedata`、`contextlib`、`datetime` 與 `typing` 都是 Python 標準庫，不需要加入 requirements。
 
-Parser 不需要 `beautifulsoup4`：直接使用 Selenium 的 `WebDriver`/`WebElement`、`find_element(s)`、`.text` 與 `get_attribute()` 讀取已完成 AJAX 的 DOM。Selenium 需要本機安裝 Chrome/Chromium 或 Firefox。Selenium 4.6 以上通常可使用 Selenium Manager 管理 driver，因此目前不新增 `webdriver-manager`。
+Parser 不需要 `beautifulsoup4`：直接使用 Playwright 的 `Page`/`Locator`、`locator()`、`inner_text()` 與 `get_attribute()` 讀取已完成 AJAX 的 DOM。執行前需安裝 Playwright browser，例如 `uv run playwright install chromium`。
 
 ## 5. 架構檢查結果
 
-- scraper debug 入口負責 Selenium 抓取，並將原始資料輸出到畫面或 JSONL 文字檔；
+- scraper debug 入口負責 Playwright 抓取，並將原始資料輸出到畫面或 JSONL 文字檔；
   database、API 與 CLI wiring 暫不實作。
 - `scraper` 的責任邊界正確：client 取頁面、parser 解析 DOM；目前由 debug
   入口直接輸出原始資料，normalizer 與 database sync 暫不實作。
