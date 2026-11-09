@@ -1,0 +1,33 @@
+from pathlib import Path
+
+from database.connection import DatabaseConnection
+from database.repository import Book, BookRepository
+
+
+def test_upsert_book_and_find_by_source_id(tmp_path: Path):
+    with DatabaseConnection(tmp_path / "test.db") as db:
+        db.initialize_schema()
+
+    repo = BookRepository(db)
+
+    info1 = {
+            "source_id": "id1",
+            "title": "title1",
+            "cover": "cover1",
+            "publish_year": 1,
+            "summary": "summary1",
+            "language": "language1",
+            "isbn": "isbn1",
+            "publisher": "publisher1",
+            "authors": ("author1", "author2"),
+            "subjects": ("subjects1",)
+            }
+    b1 = Book(**info1)
+
+    repo.upsert_book(b1)
+    info1["authors"] = ("author1", "author3")
+    b1 = Book(**info1)
+    repo.upsert_book(b1)
+
+    res = repo.find_book_by_source_id("id1")
+    assert res.authors == ("author1", "author3")
