@@ -6,9 +6,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from database.connection import DatabaseConnection
+from database.models import Book
+from database.repository import BookRepository
+
 from .client import WebClient
-from .fetcher import SearchListFetcher
-from .sync import CrawlSynchronizer, TextFileSynchronizer
+from .fetcher import BookDetailFetcher, SearchListFetcher
+from .sync import CrawlSynchronizer, SQLiteBookSynchronizer, TextFileSynchronizer
 
 Logger = logging.getLogger(__name__)
 DEFAULT_SEARCH_KEYWORD = "*"
@@ -81,6 +85,39 @@ async def crawl_book_ids(
         pages_crawled=pages_crawled,
         book_ids_found=len(unique_book_ids),
     )
+
+
+async def update_book_details(
+    database_path: str | Path,
+    *,
+    client_factory: Callable[[], WebClient] = WebClient,
+    synchronizer: SQLiteBookSynchronizer | None = None,
+) -> int:
+    """Fetch and persist details for every temporary book in SQLite."""
+    database = DatabaseConnection(database_path)
+    with database:
+        database.initialize_schema()
+        source_ids = BookRepository(database).find_source_ids_needing_details()
+
+    if not source_ids:
+        Logger.info("No temporary book records require detail updates.")
+        return 0
+
+    book_synchronizer = synchronizer or SQLiteBookSynchronizer(database_path)
+    client = client_factory()
+    updated = 0
+    try:
+        for source_id in source_ids:
+            fetcher = BookDetailFetcher(client, source_id)
+            await fetcher.visit()
+            details = await fetcher.get_details()
+            book = Book.from_details(source_id, details)
+            book_synchronizer.sync(book)
+            updated += 1
+            Logger.info("Updated book details for %s.", source_id)
+    finally:
+        await _close_client_gracefully(client)
+    return updated
 
 
 def _normalise_keywords(keywords: Sequence[str] | None) -> tuple[str, ...]:

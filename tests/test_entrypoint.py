@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from database.connection import DatabaseConnection
+from scraper.sync import SQLiteSynchronizer
 from scraper import entrypoint
 
 
@@ -46,6 +48,22 @@ class KeywordFetcher(FakeFetcher):
 class InterruptingFetcher(FakeFetcher):
     async def get_results(self) -> list[str]:
         raise KeyboardInterrupt
+
+
+class DetailFetcher:
+    def __init__(self, client: FakeClient, book_id: str) -> None:
+        self.book_id = book_id
+
+    async def visit(self) -> None:
+        pass
+
+    async def get_details(self) -> dict[str, str]:
+        return {
+            "Title": f"Title {self.book_id}",
+            "Author": "Author",
+            "Publisher": "Publisher",
+            "ISBN": f"isbn-{self.book_id}",
+        }
 
 
 @pytest.mark.asyncio
@@ -193,3 +211,38 @@ def test_cli_parser_rejects_multiple_output_targets() -> None:
         build_argument_parser().parse_args(
             ["crawl", "--output", "ids.txt", "--database", "data/library.db"]
         )
+
+
+@pytest.mark.asyncio
+async def test_update_book_details_updates_temporary_records(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_path = tmp_path / "books.db"
+    SQLiteSynchronizer(database_path).sync(["book-1"])
+    client = FakeClient()
+    monkeypatch.setattr(entrypoint, "BookDetailFetcher", DetailFetcher)
+
+    updated = await entrypoint.update_book_details(
+        database_path,
+        client_factory=lambda: client,
+    )
+
+    assert updated == 1
+    assert client.closed
+    with DatabaseConnection(database_path) as database:
+        row = database.raw_conn.execute(
+            "SELECT title, isbn FROM books WHERE source_id = ?",
+            ("book-1",),
+        ).fetchone()
+    assert row == ("Title book-1", "isbn-book-1")
+
+
+def test_cli_parser_accepts_update_details_command() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["update-details", "--database", "data/library.db"]
+    )
+
+    assert arguments.command == "update-details"

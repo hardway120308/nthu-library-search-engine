@@ -52,6 +52,13 @@ uv run nthu-library-search-engine crawl \
 
 Use either `--output` or `--database`, not both.
 
+Fetch details for all temporary records in an existing SQLite database:
+
+```bash
+uv run nthu-library-search-engine update-details \
+  --database data/library.db
+```
+
 Use `--help` for all options:
 
 ```bash

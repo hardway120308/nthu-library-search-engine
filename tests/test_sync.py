@@ -3,7 +3,13 @@ from pathlib import Path
 import pytest
 
 from database.connection import DatabaseConnection
-from scraper.sync import CrawlSynchronizer, SQLiteSynchronizer, TextFileSynchronizer
+from database.models import Book
+from scraper.sync import (
+    CrawlSynchronizer,
+    SQLiteBookSynchronizer,
+    SQLiteSynchronizer,
+    TextFileSynchronizer,
+)
 
 
 def test_text_file_synchronizer_persists_unique_book_ids(tmp_path: Path) -> None:
@@ -59,3 +65,28 @@ def test_sqlite_synchronizer_persists_unique_temporary_books(
         ("book-2", "暫存書籍"),
         ("book-3", "暫存書籍"),
     ]
+
+
+def test_sqlite_book_synchronizer_updates_book_details(tmp_path: Path) -> None:
+    database_path = tmp_path / "books.db"
+    SQLiteSynchronizer(database_path).sync(["book-1"])
+
+    SQLiteBookSynchronizer(database_path).sync(
+        Book.from_details(
+            "book-1",
+            {
+                "Title": "Updated title",
+                "Author": "Author",
+                "Publisher": "Publisher",
+                "ISBN": "isbn-1",
+            },
+        )
+    )
+
+    with DatabaseConnection(database_path) as database:
+        row = database.raw_conn.execute(
+            "SELECT title, isbn FROM books WHERE source_id = ?",
+            ("book-1",),
+        ).fetchone()
+
+    assert row == ("Updated title", "isbn-1")

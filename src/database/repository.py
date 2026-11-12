@@ -193,6 +193,10 @@ class BookRepository:
             for subject_id in subject_ids:
                 self.upsert_book_subjects_join_table(cur, book_id, subject_id)
 
+    def upsert_book(self, new_book: Book) -> None:
+        """Backward-compatible alias for :meth:`upsert`."""
+        self.upsert(new_book)
+
     def upsert_book_ids(self, source_ids: list[str]) -> None:
         """Insert source IDs as temporary books until details are fetched."""
         if not source_ids:
@@ -224,6 +228,21 @@ class BookRepository:
                     for source_id in source_ids
                 ],
             )
+
+    def find_source_ids_needing_details(self) -> list[str]:
+        """Return source IDs whose records still contain temporary ISBN data."""
+        with self.db as conn:
+            if conn.raw_conn is None:
+                raise RuntimeError("Database connection is not open")
+            rows = conn.raw_conn.execute(
+                """
+                SELECT source_id
+                FROM books
+                WHERE isbn LIKE 'temporary:%'
+                ORDER BY id
+                """
+            ).fetchall()
+            return [row[0] for row in rows]
 
     def find_book_by_source_id(self, source_id: str) -> Book:
         """
@@ -261,7 +280,7 @@ class BookRepository:
 
             res = cur.fetchone()
             if res is None:
-                raise Exception("cannot find corresponding book by the source_id")
+                raise LookupError("cannot find corresponding book by the source_id")
 
             res = dict(res)
             print(res)

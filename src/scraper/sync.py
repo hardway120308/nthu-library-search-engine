@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from database.connection import DatabaseConnection
+from database.models import Book
 from database.repository import BookRepository
 
 
@@ -84,3 +85,15 @@ class SQLiteSynchronizer(CrawlSynchronizer):
         with self.database as database:
             database.initialize_schema()
         BookRepository(self.database).upsert_book_ids(unique_book_ids)
+
+
+class SQLiteBookSynchronizer:
+    """Persist fully parsed book details in SQLite."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database = DatabaseConnection(database_path)
+
+    def sync(self, book: Book) -> None:
+        with self.database as database:
+            database.initialize_schema()
+        BookRepository(self.database).upsert(book)

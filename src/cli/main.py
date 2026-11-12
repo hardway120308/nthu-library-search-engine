@@ -5,7 +5,7 @@ import asyncio
 import logging
 from pathlib import Path
 
-from scraper.entrypoint import crawl_book_ids
+from scraper.entrypoint import crawl_book_ids, update_book_details
 from scraper.sync import SQLiteSynchronizer
 
 Logger = logging.getLogger(__name__)
@@ -57,6 +57,22 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default="INFO",
         help="logging verbosity (default: INFO)",
     )
+    details_parser = subparsers.add_parser(
+        "update-details",
+        help="fetch details for temporary book records in SQLite",
+    )
+    details_parser.add_argument(
+        "--database",
+        type=Path,
+        required=True,
+        help="SQLite database containing temporary book records",
+    )
+    details_parser.add_argument(
+        "--log-level",
+        choices=("DEBUG", "INFO", "WARNING", "ERROR"),
+        default="INFO",
+        help="logging verbosity (default: INFO)",
+    )
     return parser
 
 
@@ -91,11 +107,28 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def run_update_details_command(arguments: argparse.Namespace) -> int:
+    configure_logging(arguments.log_level)
+    try:
+        updated = asyncio.run(update_book_details(arguments.database))
+    except KeyboardInterrupt:
+        Logger.info("Detail update interrupted; browser shut down.")
+        return 130
+    except (OSError, RuntimeError, ValueError) as error:
+        Logger.error("Detail update failed: %s", error)
+        return 1
+
+    print(f"Updated details for {updated} book(s) in {arguments.database}.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_argument_parser()
     arguments = parser.parse_args(argv)
     if arguments.command == "crawl":
         return run_crawl_command(arguments)
+    if arguments.command == "update-details":
+        return run_update_details_command(arguments)
     parser.print_help()
     return 0
 

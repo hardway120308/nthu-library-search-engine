@@ -58,3 +58,24 @@ def test_upsert_accepts_nested_book_metadata(tmp_path: Path):
     assert result.publisher == Publisher("Nested publisher")
     assert result.authors == (Author("Nested author"),)
     assert result.subjects == (Subject("Nested subject"),)
+
+
+def test_book_from_detail_mapping() -> None:
+    book = Book.from_details(
+        "detail-id",
+        {
+            "題名": "資料庫系統",
+            "作者": "作者甲；作者乙",
+            "出版者": "清華出版社",
+            "出版日期": "2024",
+            "ISBN": "978-1",
+            "語言": "中文",
+            "主題": "資料庫、資訊系統",
+            "摘要": "書籍摘要",
+        },
+    )
+
+    assert book.title == "資料庫系統"
+    assert book.authors == (Author("作者甲"), Author("作者乙"))
+    assert book.subjects == (Subject("資料庫"), Subject("資訊系統"))
+    assert book.publish_year == 2024
