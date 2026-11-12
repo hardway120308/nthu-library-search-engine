@@ -1,4 +1,3 @@
+from .inverted_index import EmptyKeywordsError, InvertedIndex
 
-from inverted_index import InvertedIndex
-
-__all__ = ["InvertedIndex"]
+__all__ = ["EmptyKeywordsError", "InvertedIndex"]

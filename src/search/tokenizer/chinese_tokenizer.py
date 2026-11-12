@@ -1,5 +1,4 @@
 class ChineseTokenizer:
-
     def __init__(self, mp: set[str], max_length: int):
         self.mp = mp
         self.max_length = max_length

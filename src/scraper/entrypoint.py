@@ -1,15 +1,21 @@
 """High-level scraper workflows for callers such as the CLI."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
+import asyncio
 import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
-from .client import DEFAULT_AUTH_STATE_PATH, WebClient
-from .fetcher import SearchListFetcher
-from .sync import CrawlSynchronizer, TextFileSynchronizer
+from database.connection import DatabaseConnection
+from database.models import Book
+from database.repository import BookRepository
+
+from .client import WebClient
+from .fetcher import BookDetailFetcher, SearchListFetcher
+from .sync import CrawlSynchronizer, SQLiteBookSynchronizer, TextFileSynchronizer
 
 Logger = logging.getLogger(__name__)
+DEFAULT_SEARCH_KEYWORD = "*"
 
 
 @dataclass(frozen=True)
@@ -23,9 +29,8 @@ class CrawlResult:
 async def crawl_book_ids(
     output_path: str | Path,
     *,
-    headless: bool = False,
-    storage_state_path: str | Path | None = DEFAULT_AUTH_STATE_PATH,
-    client_factory: Callable[..., WebClient] = WebClient,
+    keywords: Sequence[str] | None = None,
+    client_factory: Callable[[], WebClient] = WebClient,
     synchronizer: CrawlSynchronizer | None = None,
 ) -> CrawlResult:
     """Fetch search-result book IDs and persist them to a text file.
@@ -34,41 +39,111 @@ async def crawl_book_ids(
     applications. The default implementation creates and closes a
     :class:`WebClient` and uses :class:`TextFileSynchronizer`.
     """
-    client = client_factory(
-        headless=headless,
-        storage_state_path=storage_state_path,
-    )
+    client = client_factory()
     book_id_synchronizer = synchronizer or TextFileSynchronizer(output_path)
+    search_keywords = _normalise_keywords(keywords)
     unique_book_ids: set[str] = set()
     pages_crawled = 0
 
     try:
         fetcher = SearchListFetcher(client)
-        await fetcher.visit()
-        while True:
-            results = await fetcher.get_results()
-            if not results:
-                Logger.info("No book IDs found on page %d; stopping.", pages_crawled + 1)
-                break
-            book_id_synchronizer.sync(results)
-            unique_book_ids.update(results)
-            pages_crawled += 1
-            Logger.info(
-                "Fetched page %d: %d book ID(s), %d unique total.",
-                pages_crawled,
-                len(results),
-                len(unique_book_ids),
-            )
+        for keyword in search_keywords:
+            if keywords is None:
+                await fetcher.visit()
+            else:
+                await fetcher.visit(keyword)
+            page_number = 0
+            while True:
+                results = await fetcher.get_results()
+                if not results:
+                    Logger.info(
+                        "No book IDs found for keyword %r on page %d; stopping.",
+                        keyword,
+                        page_number + 1,
+                    )
+                    break
+                book_id_synchronizer.sync(results)
+                unique_book_ids.update(results)
+                page_number += 1
+                pages_crawled += 1
+                Logger.info(
+                    "Fetched keyword %r page %d: %d book ID(s), %d unique total.",
+                    keyword,
+                    page_number,
+                    len(results),
+                    len(unique_book_ids),
+                )
 
-            if not await fetcher.has_next_page():
-                Logger.info("No next page available; crawl complete.")
-                break
-            Logger.debug("Moving to page %d.", pages_crawled + 1)
-            await fetcher.next_page()
+                if not await fetcher.has_next_page():
+                    Logger.info("No next page for keyword %r.", keyword)
+                    break
+                await fetcher.next_page()
     finally:
-        await client.close()
+        await _close_client_gracefully(client)
 
     return CrawlResult(
         pages_crawled=pages_crawled,
         book_ids_found=len(unique_book_ids),
     )
+
+
+async def update_book_details(
+    database_path: str | Path,
+    *,
+    client_factory: Callable[[], WebClient] = WebClient,
+    synchronizer: SQLiteBookSynchronizer | None = None,
+) -> int:
+    """Fetch and persist details for every temporary book in SQLite."""
+    database = DatabaseConnection(database_path)
+    with database:
+        database.initialize_schema()
+        source_ids = BookRepository(database).find_source_ids_needing_details()
+
+    if not source_ids:
+        Logger.info("No temporary book records require detail updates.")
+        return 0
+
+    book_synchronizer = synchronizer or SQLiteBookSynchronizer(database_path)
+    client = client_factory()
+    updated = 0
+    try:
+        for source_id in source_ids:
+            fetcher = BookDetailFetcher(client, source_id)
+            await fetcher.visit()
+            details = await fetcher.get_details()
+            book = Book.from_details(source_id, details)
+            book_synchronizer.sync(book)
+            updated += 1
+            Logger.info("Updated book details for %s.", source_id)
+    finally:
+        await _close_client_gracefully(client)
+    return updated
+
+
+def _normalise_keywords(keywords: Sequence[str] | None) -> tuple[str, ...]:
+    """Validate and de-duplicate keywords while preserving their order."""
+    if keywords is None:
+        return (DEFAULT_SEARCH_KEYWORD,)
+
+    normalised: list[str] = []
+    seen: set[str] = set()
+    for keyword in keywords:
+        stripped = keyword.strip()
+        if not stripped:
+            raise ValueError("keywords must not contain empty values")
+        if stripped not in seen:
+            normalised.append(stripped)
+            seen.add(stripped)
+    if not normalised:
+        raise ValueError("at least one keyword is required")
+    return tuple(normalised)
+
+
+async def _close_client_gracefully(client: WebClient) -> None:
+    """Finish browser cleanup even when the crawl task is cancelled."""
+    close_task = asyncio.create_task(client.close())
+    try:
+        await asyncio.shield(close_task)
+    except asyncio.CancelledError:
+        await close_task
+        raise

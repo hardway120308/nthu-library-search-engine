@@ -9,6 +9,7 @@ from database.connection import DatabaseConnection
 class DummyError(Exception):
     pass
 
+
 def test_db_context_manager(tmp_path: Path):
     with DatabaseConnection(tmp_path / "test.db") as conn:
         assert conn.raw_conn is not None
@@ -22,8 +23,6 @@ def test_db_context_manager(tmp_path: Path):
     with pytest.raises(sqlite3.ProgrammingError):
         conn.raw_conn.cursor()
 
-def test_initialize_schema():
-    pass
 
 def test_transaction_context_manager(tmp_path: Path):
     with DatabaseConnection(tmp_path / "test.db") as conn:
@@ -34,4 +33,3 @@ def test_transaction_context_manager(tmp_path: Path):
 
         cursor = conn.raw_conn.cursor()
         assert cursor.fetchone() is None
-

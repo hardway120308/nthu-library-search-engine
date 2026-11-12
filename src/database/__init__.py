@@ -1,4 +1,5 @@
 """Database workspace package."""
 
+from .models import Author, Book, Publisher, Subject
 
-# TODO: 視需要暴露 database connection 與 repository interfaces。
+__all__ = ["Author", "Book", "Publisher", "Subject"]
