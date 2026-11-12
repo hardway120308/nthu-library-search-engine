@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-import scraper.entrypoint as entrypoint
+from scraper import entrypoint
 
 
 class FakeClient:
@@ -128,15 +128,14 @@ def test_cli_parser_has_crawl_options() -> None:
 
     assert arguments.command == "crawl"
     assert arguments.output == Path("ids.txt")
+    assert arguments.database is None
     assert arguments.log_level == "INFO"
 
 
 def test_cli_parser_accepts_log_level() -> None:
     from cli.main import build_argument_parser
 
-    arguments = build_argument_parser().parse_args(
-        ["crawl", "--log-level", "DEBUG"]
-    )
+    arguments = build_argument_parser().parse_args(["crawl", "--log-level", "DEBUG"])
 
     assert arguments.log_level == "DEBUG"
 
@@ -149,3 +148,23 @@ def test_cli_parser_accepts_repeated_keywords() -> None:
     )
 
     assert arguments.keywords == ["python", "database"]
+
+
+def test_cli_parser_accepts_database_output() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["crawl", "--database", "data/library.db"]
+    )
+
+    assert arguments.output is None
+    assert arguments.database == Path("data/library.db")
+
+
+def test_cli_parser_rejects_multiple_output_targets() -> None:
+    from cli.main import build_argument_parser
+
+    with pytest.raises(SystemExit):
+        build_argument_parser().parse_args(
+            ["crawl", "--output", "ids.txt", "--database", "data/library.db"]
+        )

@@ -1,4 +1,3 @@
-
 import math
 from collections import Counter, defaultdict
 
@@ -42,11 +41,13 @@ class TFIDF:
 
         return self.tfidf
 
+
 def main():
     documents = [["t1", "t2"], ["t2", "t3"]]
     score = TFIDF(documents)
     print(score.fit_transform())
     print(score.idf)
+
 
 if __name__ == "__main__":
     main()

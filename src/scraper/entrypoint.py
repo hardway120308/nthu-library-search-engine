@@ -1,8 +1,8 @@
 """High-level scraper workflows for callers such as the CLI."""
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-import logging
 from pathlib import Path
 
 from .client import WebClient

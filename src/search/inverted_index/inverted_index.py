@@ -1,8 +1,7 @@
-
 from collections import defaultdict
 
-class InvertedIndex:
 
+class InvertedIndex:
     def __init__(self, documents):
         self.table = defaultdict(list)
         self.build_documents(documents)

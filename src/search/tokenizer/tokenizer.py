@@ -1,6 +1,4 @@
-
 class Tokenizer:
-
     def __init__(self, mp: set[str], max_length: int):
         self.chinese_tokenizer = ChineseTokenizer(mp, max_length)
 

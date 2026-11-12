@@ -4,8 +4,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from pathlib import Path
 
+from database.connection import DatabaseConnection
+from database.repository import BookRepository
 
-def _unique_book_ids(book_ids: Iterable[str]) -> list[str]:
+
+def _unique_book_ids(book_ids: Iterable[object]) -> list[str]:
     """Validate and deduplicate book IDs while preserving their order."""
     unique_ids: list[str] = []
     seen: set[str] = set()
@@ -68,8 +71,16 @@ class TextFileSynchronizer(CrawlSynchronizer):
 
 
 class SQLiteSynchronizer(CrawlSynchronizer):
-    """Reserved for persisting book IDs in SQLite."""
+    """Persist book IDs as temporary book records in SQLite."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database = DatabaseConnection(database_path)
 
     def sync(self, book_ids: Iterable[str]) -> None:
-        _unique_book_ids(book_ids)
-        raise NotImplementedError("SQLite synchronization is not implemented")
+        unique_book_ids = _unique_book_ids(book_ids)
+        if not unique_book_ids:
+            return
+
+        with self.database as database:
+            database.initialize_schema()
+        BookRepository(self.database).upsert_book_ids(unique_book_ids)

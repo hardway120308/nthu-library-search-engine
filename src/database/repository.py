@@ -1,6 +1,5 @@
 """SQLite repository template for books and crawl runs."""
 
-
 import sqlite3
 from dataclasses import dataclass
 
@@ -20,8 +19,8 @@ class Book:
     authors: tuple[str]
     subjects: tuple[str]
 
-class BookRepository:
 
+class BookRepository:
     def __init__(self, database: DatabaseConnection):
         self.db = database
 
@@ -65,17 +64,17 @@ class BookRepository:
         return cur.fetchone()[0]
 
     def upsert_book_table(
-            self,
-            cur: sqlite3.Cursor,
-            source_id: str,
-            title: str,
-            cover: str,
-            publish_year: int,
-            summary: str,
-            language: str,
-            isbn: str,
-            publisher_id: int
-            ) -> int:
+        self,
+        cur: sqlite3.Cursor,
+        source_id: str,
+        title: str,
+        cover: str,
+        publish_year: int,
+        summary: str,
+        language: str,
+        isbn: str,
+        publisher_id: int,
+    ) -> int:
         """
         upsert a row of Book table, returning the id of the row of the source_id
         """
@@ -95,15 +94,29 @@ class BookRepository:
         RETURNING id
         """
 
-        cur.execute(cmd, (source_id, title, cover, publish_year, summary, language, isbn, publisher_id))
+        cur.execute(
+            cmd,
+            (
+                source_id,
+                title,
+                cover,
+                publish_year,
+                summary,
+                language,
+                isbn,
+                publisher_id,
+            ),
+        )
 
         return cur.fetchone()[0]
 
-    def delete_book_authors_join_table_rows(self, cur: sqlite3.Cursor, book_id: int, author_ids: list[int]):
+    def delete_book_authors_join_table_rows(
+        self, cur: sqlite3.Cursor, book_id: int, author_ids: list[int]
+    ):
         """
         delete the row that's unnecessary after update in book_authors table
         """
-        placeholders = ', '.join(['?'] * len(author_ids))
+        placeholders = ", ".join(["?"] * len(author_ids))
         cmd = f"""
         DELETE FROM book_authors
         WHERE book_id = ? AND author_id NOT IN ({placeholders})
@@ -112,11 +125,13 @@ class BookRepository:
         inputs = (book_id,) + tuple(author_ids)
         cur.execute(cmd, inputs)
 
-    def delete_book_subjects_join_table_rows(self, cur: sqlite3.Cursor, book_id: int, subject_ids: list[int]):
+    def delete_book_subjects_join_table_rows(
+        self, cur: sqlite3.Cursor, book_id: int, subject_ids: list[int]
+    ):
         """
         delete the row that's unnecessary after update in book_subjects table
         """
-        placeholders = ', '.join(['?'] * len(subject_ids))
+        placeholders = ", ".join(["?"] * len(subject_ids))
         cmd = f"""
         DELETE FROM book_subjects
         WHERE book_id = ? AND subject_id NOT IN ({placeholders})
@@ -125,7 +140,9 @@ class BookRepository:
         inputs = (book_id,) + tuple(subject_ids)
         cur.execute(cmd, inputs)
 
-    def upsert_book_authors_join_table(self, cur: sqlite3.Cursor, book_id: int, author_id: int):
+    def upsert_book_authors_join_table(
+        self, cur: sqlite3.Cursor, book_id: int, author_id: int
+    ):
         """
         upsert a row to book_authors table
         """
@@ -136,7 +153,9 @@ class BookRepository:
 
         cur.execute(cmd, (book_id, author_id))
 
-    def upsert_book_subjects_join_table(self, cur: sqlite3.Cursor, book_id: int, subject_id: int):
+    def upsert_book_subjects_join_table(
+        self, cur: sqlite3.Cursor, book_id: int, subject_id: int
+    ):
         """
         upsert a row to book_subjects table
         """
@@ -163,16 +182,16 @@ class BookRepository:
                 subject_ids.append(self.upsert_subject(cur, subject))
 
             book_id = self.upsert_book_table(
-                    cur,
-                    new_book.source_id,
-                    new_book.title,
-                    new_book.cover,
-                    new_book.publish_year,
-                    new_book.summary,
-                    new_book.language,
-                    new_book.isbn,
-                    publisher_id
-                    )
+                cur,
+                new_book.source_id,
+                new_book.title,
+                new_book.cover,
+                new_book.publish_year,
+                new_book.summary,
+                new_book.language,
+                new_book.isbn,
+                publisher_id,
+            )
 
             self.delete_book_authors_join_table_rows(cur, book_id, author_ids)
             self.delete_book_subjects_join_table_rows(cur, book_id, subject_ids)
@@ -182,6 +201,38 @@ class BookRepository:
 
             for subject_id in subject_ids:
                 self.upsert_book_subjects_join_table(cur, book_id, subject_id)
+
+    def upsert_book_ids(self, source_ids: list[str]) -> None:
+        """Insert source IDs as temporary books until details are fetched."""
+        if not source_ids:
+            return
+
+        with self.db as conn, conn.transaction() as cur:
+            cur.executemany(
+                """
+                INSERT INTO books(
+                    source_id,
+                    title,
+                    publish_year,
+                    summary,
+                    language,
+                    isbn
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(source_id) DO NOTHING
+                """,
+                [
+                    (
+                        source_id,
+                        "暫存書籍",
+                        0,
+                        "尚未抓取書籍詳細資料",
+                        "unknown",
+                        f"temporary:{source_id}",
+                    )
+                    for source_id in source_ids
+                ],
+            )
 
     def find_book_by_source_id(self, source_id: str) -> Book:
         """
@@ -213,7 +264,7 @@ class BookRepository:
             WHERE books.source_id = ?
             GROUP BY source_id
             """
-            cur.execute(query, (source_id, ))
+            cur.execute(query, (source_id,))
 
             res = cur.fetchone()
             if res is None:
@@ -222,7 +273,7 @@ class BookRepository:
             res = dict(res)
             print(res)
             for key in ["authors", "subjects"]:
-                res[key] = tuple(res[key].split(','))
+                res[key] = tuple(res[key].split(","))
 
             res["publish_year"] = int(res["publish_year"])
 

@@ -43,6 +43,15 @@ uv run nthu-library-search-engine crawl \
   --log-level INFO
 ```
 
+Write temporary book records to SQLite instead:
+
+```bash
+uv run nthu-library-search-engine crawl \
+  --database data/library.db
+```
+
+Use either `--output` or `--database`, not both.
+
 Use `--help` for all options:
 
 ```bash

@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 
 from scraper.entrypoint import crawl_book_ids
+from scraper.sync import SQLiteSynchronizer
 
 Logger = logging.getLogger(__name__)
 LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
@@ -38,11 +39,17 @@ def build_argument_parser() -> argparse.ArgumentParser:
         metavar="TEXT",
         help="keyword to search; repeat this option to search multiple keywords",
     )
-    crawl_parser.add_argument(
+    output_group = crawl_parser.add_mutually_exclusive_group()
+    output_group.add_argument(
         "--output",
         type=Path,
-        default=Path("data/book_ids.txt"),
+        default=None,
         help="text file for one book ID per line (default: data/book_ids.txt)",
+    )
+    output_group.add_argument(
+        "--database",
+        type=Path,
+        help="SQLite database file for temporary book records",
     )
     crawl_parser.add_argument(
         "--log-level",
@@ -55,11 +62,18 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 def run_crawl_command(arguments: argparse.Namespace) -> int:
     configure_logging(arguments.log_level)
+    output_path = arguments.output or Path("data/book_ids.txt")
+    synchronizer = (
+        SQLiteSynchronizer(arguments.database)
+        if arguments.database is not None
+        else None
+    )
     try:
         result = asyncio.run(
             crawl_book_ids(
-                arguments.output,
+                output_path,
                 keywords=arguments.keywords,
+                synchronizer=synchronizer,
             )
         )
     except KeyboardInterrupt:
@@ -71,7 +85,8 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
 
     print(
         f"Crawled {result.pages_crawled} page(s), found "
-        f"{result.book_ids_found} unique book ID(s). Saved to {arguments.output}."
+        f"{result.book_ids_found} unique book ID(s). "
+        f"Saved to {arguments.database or output_path}."
     )
     return 0
 

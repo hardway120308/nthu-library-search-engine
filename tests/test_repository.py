@@ -11,17 +11,17 @@ def test_upsert_book_and_find_by_source_id(tmp_path: Path):
     repo = BookRepository(db)
 
     info1 = {
-            "source_id": "id1",
-            "title": "title1",
-            "cover": "cover1",
-            "publish_year": 1,
-            "summary": "summary1",
-            "language": "language1",
-            "isbn": "isbn1",
-            "publisher": "publisher1",
-            "authors": ("author1", "author2"),
-            "subjects": ("subjects1",)
-            }
+        "source_id": "id1",
+        "title": "title1",
+        "cover": "cover1",
+        "publish_year": 1,
+        "summary": "summary1",
+        "language": "language1",
+        "isbn": "isbn1",
+        "publisher": "publisher1",
+        "authors": ("author1", "author2"),
+        "subjects": ("subjects1",),
+    }
     b1 = Book(**info1)
 
     repo.upsert_book(b1)
