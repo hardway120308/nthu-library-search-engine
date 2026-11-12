@@ -1,6 +1,6 @@
 """High-level scraper workflows for callers such as the CLI."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 import logging
 from pathlib import Path
@@ -10,6 +10,7 @@ from .fetcher import SearchListFetcher
 from .sync import CrawlSynchronizer, TextFileSynchronizer
 
 Logger = logging.getLogger(__name__)
+DEFAULT_SEARCH_KEYWORD = "*"
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class CrawlResult:
 async def crawl_book_ids(
     output_path: str | Path,
     *,
+    keywords: Sequence[str] | None = None,
     headless: bool = False,
     storage_state_path: str | Path | None = DEFAULT_AUTH_STATE_PATH,
     client_factory: Callable[..., WebClient] = WebClient,
@@ -39,32 +41,43 @@ async def crawl_book_ids(
         storage_state_path=storage_state_path,
     )
     book_id_synchronizer = synchronizer or TextFileSynchronizer(output_path)
+    search_keywords = _normalise_keywords(keywords)
     unique_book_ids: set[str] = set()
     pages_crawled = 0
 
     try:
         fetcher = SearchListFetcher(client)
-        await fetcher.visit()
-        while True:
-            results = await fetcher.get_results()
-            if not results:
-                Logger.info("No book IDs found on page %d; stopping.", pages_crawled + 1)
-                break
-            book_id_synchronizer.sync(results)
-            unique_book_ids.update(results)
-            pages_crawled += 1
-            Logger.info(
-                "Fetched page %d: %d book ID(s), %d unique total.",
-                pages_crawled,
-                len(results),
-                len(unique_book_ids),
-            )
+        for keyword in search_keywords:
+            if keywords is None:
+                await fetcher.visit()
+            else:
+                await fetcher.visit(keyword)
+            page_number = 0
+            while True:
+                results = await fetcher.get_results()
+                if not results:
+                    Logger.info(
+                        "No book IDs found for keyword %r on page %d; stopping.",
+                        keyword,
+                        page_number + 1,
+                    )
+                    break
+                book_id_synchronizer.sync(results)
+                unique_book_ids.update(results)
+                page_number += 1
+                pages_crawled += 1
+                Logger.info(
+                    "Fetched keyword %r page %d: %d book ID(s), %d unique total.",
+                    keyword,
+                    page_number,
+                    len(results),
+                    len(unique_book_ids),
+                )
 
-            if not await fetcher.has_next_page():
-                Logger.info("No next page available; crawl complete.")
-                break
-            Logger.debug("Moving to page %d.", pages_crawled + 1)
-            await fetcher.next_page()
+                if not await fetcher.has_next_page():
+                    Logger.info("No next page for keyword %r.", keyword)
+                    break
+                await fetcher.next_page()
     finally:
         await client.close()
 
@@ -72,3 +85,22 @@ async def crawl_book_ids(
         pages_crawled=pages_crawled,
         book_ids_found=len(unique_book_ids),
     )
+
+
+def _normalise_keywords(keywords: Sequence[str] | None) -> tuple[str, ...]:
+    """Validate and de-duplicate keywords while preserving their order."""
+    if keywords is None:
+        return (DEFAULT_SEARCH_KEYWORD,)
+
+    normalised: list[str] = []
+    seen: set[str] = set()
+    for keyword in keywords:
+        stripped = keyword.strip()
+        if not stripped:
+            raise ValueError("keywords must not contain empty values")
+        if stripped not in seen:
+            normalised.append(stripped)
+            seen.add(stripped)
+    if not normalised:
+        raise ValueError("at least one keyword is required")
+    return tuple(normalised)

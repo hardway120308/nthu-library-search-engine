@@ -16,7 +16,7 @@ from playwright.async_api import (
 DEFAULT_AUTH_STATE_PATH = Path(".auth/nthu-storage-state.json")
 LIBRARY_SEARCH_URL = (
     "https://nthu.primo.exlibrisgroup.com/discovery/search?"
-    "query=any,contains,1&tab=Everything&search_scope=MyInst_and_CI_NoResearch"
+    "query=any,contains,*&tab=Everything&search_scope=MyInst_and_CI_NoResearch"
     "&vid=886UST_NTHU:886UST_NTHU&lang=zh-tw"
 )
 

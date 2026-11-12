@@ -6,7 +6,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 import scraper.fetcher as fetcher_module
 from scraper import WebClient
-from scraper.fetcher import Fetcher
+from scraper.fetcher import Fetcher, SearchListFetcher
 
 
 class FakePage:
@@ -29,6 +29,13 @@ class FakePage:
 class FakeClient:
     def __init__(self) -> None:
         self.page = FakePage()
+
+
+def test_search_url_contains_encoded_keyword() -> None:
+    url = SearchListFetcher.build_url("機器學習 & AI")
+
+    assert "query=any,contains,%E6%A9%9F%E5%99%A8%E5%AD%B8%E7%BF%92%20%26%20AI" in url
+    assert "query=any,contains,1" not in url
 
 
 class DummyFetcher(Fetcher):

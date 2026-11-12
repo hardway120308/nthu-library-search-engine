@@ -4,20 +4,14 @@ import argparse
 import asyncio
 from pathlib import Path
 
-from scraper.client import WebClient
-
-SEARCH_URL = (
-    "https://nthu.primo.exlibrisgroup.com/discovery/search?"
-    "query=any,contains,1&tab=Everything&search_scope=MyInst_and_CI_NoResearch"
-    "&vid=886UST_NTHU:886UST_NTHU&lang=zh-tw"
-)
+from scraper.client import LIBRARY_SEARCH_URL, WebClient
 
 
 async def create_storage_state(output_path: Path) -> None:
     """Open a visible browser and save the state after the user logs in."""
     client = WebClient(headless=False, storage_state_path=None)
     try:
-        await client.goto(SEARCH_URL)
+        await client.goto(LIBRARY_SEARCH_URL)
         print("請在開啟的瀏覽器中完成 NTHU 登入。")
         await asyncio.to_thread(input, "確認已登入並看到圖書館頁面後按 Enter...")
         await client.save_storage_state(output_path)

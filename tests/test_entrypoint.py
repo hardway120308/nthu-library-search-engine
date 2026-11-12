@@ -34,6 +34,14 @@ class FakeFetcher:
         self.page_index += 1
 
 
+class KeywordFetcher(FakeFetcher):
+    keywords: list[str] = []
+
+    async def visit(self, keyword: str) -> None:
+        self.keywords.append(keyword)
+        self.page_index = 0
+
+
 class InterruptingFetcher(FakeFetcher):
     async def get_results(self) -> list[str]:
         raise KeyboardInterrupt
@@ -78,6 +86,25 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 
 
 @pytest.mark.asyncio
+async def test_crawl_book_ids_searches_each_keyword(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient()
+    KeywordFetcher.keywords = []
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", KeywordFetcher)
+
+    result = await entrypoint.crawl_book_ids(
+        tmp_path / "book_ids.txt",
+        keywords=["python", "python", "database"],
+        client_factory=lambda **kwargs: client,
+    )
+
+    assert result.pages_crawled == 4
+    assert KeywordFetcher.keywords == ["python", "database"]
+
+
+@pytest.mark.asyncio
 async def test_crawl_book_ids_closes_client_on_keyboard_interrupt(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -115,3 +142,13 @@ def test_cli_parser_accepts_log_level() -> None:
     )
 
     assert arguments.log_level == "DEBUG"
+
+
+def test_cli_parser_accepts_repeated_keywords() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["crawl", "--keyword", "python", "--keyword", "database"]
+    )
+
+    assert arguments.keywords == ["python", "database"]

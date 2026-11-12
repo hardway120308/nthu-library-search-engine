@@ -32,6 +32,13 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="crawl search-result book IDs and save them to a text file",
     )
     crawl_parser.add_argument(
+        "--keyword",
+        dest="keywords",
+        action="append",
+        metavar="TEXT",
+        help="keyword to search; repeat this option to search multiple keywords",
+    )
+    crawl_parser.add_argument(
         "--output",
         type=Path,
         default=Path("data/book_ids.txt"),
@@ -63,6 +70,7 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
         result = asyncio.run(
             crawl_book_ids(
                 arguments.output,
+                keywords=arguments.keywords,
                 headless=arguments.headless,
                 storage_state_path=arguments.storage_state,
             )
