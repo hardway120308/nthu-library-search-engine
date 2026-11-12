@@ -13,14 +13,8 @@ uv sync
 uv run playwright install chromium
 ```
 
-Create the NTHU login state before the first crawl:
-
-```bash
-uv run python -m scraper.auth
-```
-
-Complete the login in the opened browser and press Enter in the terminal.
-The state is saved to `.auth/nthu-storage-state.json`.
+The crawler always opens a visible browser. Complete the NTHU login in the
+browser and press Enter in the terminal when prompted.
 
 ## Usage
 
@@ -46,7 +40,6 @@ Common options:
 ```bash
 uv run nthu-library-search-engine crawl \
   --output data/my_book_ids.txt \
-  --storage-state .auth/nthu-storage-state.json \
   --log-level INFO
 ```
 

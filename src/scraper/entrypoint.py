@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import logging
 from pathlib import Path
 
-from .client import DEFAULT_AUTH_STATE_PATH, WebClient
+from .client import WebClient
 from .fetcher import SearchListFetcher
 from .sync import CrawlSynchronizer, TextFileSynchronizer
 
@@ -25,9 +25,7 @@ async def crawl_book_ids(
     output_path: str | Path,
     *,
     keywords: Sequence[str] | None = None,
-    headless: bool = False,
-    storage_state_path: str | Path | None = DEFAULT_AUTH_STATE_PATH,
-    client_factory: Callable[..., WebClient] = WebClient,
+    client_factory: Callable[[], WebClient] = WebClient,
     synchronizer: CrawlSynchronizer | None = None,
 ) -> CrawlResult:
     """Fetch search-result book IDs and persist them to a text file.
@@ -36,10 +34,7 @@ async def crawl_book_ids(
     applications. The default implementation creates and closes a
     :class:`WebClient` and uses :class:`TextFileSynchronizer`.
     """
-    client = client_factory(
-        headless=headless,
-        storage_state_path=storage_state_path,
-    )
+    client = client_factory()
     book_id_synchronizer = synchronizer or TextFileSynchronizer(output_path)
     search_keywords = _normalise_keywords(keywords)
     unique_book_ids: set[str] = set()

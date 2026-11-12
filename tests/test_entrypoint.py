@@ -57,7 +57,7 @@ async def test_crawl_book_ids_creates_client_crawls_and_closes(
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
-        client_factory=lambda **kwargs: client,
+        client_factory=lambda: client,
     )
 
     assert result.pages_crawled == 2
@@ -77,7 +77,7 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
-        client_factory=lambda **kwargs: client,
+        client_factory=lambda: client,
     )
 
     assert result.pages_crawled == 1
@@ -97,7 +97,7 @@ async def test_crawl_book_ids_searches_each_keyword(
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
         keywords=["python", "python", "database"],
-        client_factory=lambda **kwargs: client,
+        client_factory=lambda: client,
     )
 
     assert result.pages_crawled == 4
@@ -124,13 +124,10 @@ async def test_crawl_book_ids_closes_client_on_keyboard_interrupt(
 def test_cli_parser_has_crawl_options() -> None:
     from cli.main import build_argument_parser
 
-    arguments = build_argument_parser().parse_args(
-        ["crawl", "--output", "ids.txt", "--headless"]
-    )
+    arguments = build_argument_parser().parse_args(["crawl", "--output", "ids.txt"])
 
     assert arguments.command == "crawl"
     assert arguments.output == Path("ids.txt")
-    assert arguments.headless
     assert arguments.log_level == "INFO"
 
 

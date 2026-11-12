@@ -45,17 +45,6 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="text file for one book ID per line (default: data/book_ids.txt)",
     )
     crawl_parser.add_argument(
-        "--storage-state",
-        type=Path,
-        default=Path(".auth/nthu-storage-state.json"),
-        help="Playwright storage-state file (default: .auth/nthu-storage-state.json)",
-    )
-    crawl_parser.add_argument(
-        "--headless",
-        action="store_true",
-        help="run Chromium without opening a visible browser",
-    )
-    crawl_parser.add_argument(
         "--log-level",
         choices=("DEBUG", "INFO", "WARNING", "ERROR"),
         default="INFO",
@@ -71,8 +60,6 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
             crawl_book_ids(
                 arguments.output,
                 keywords=arguments.keywords,
-                headless=arguments.headless,
-                storage_state_path=arguments.storage_state,
             )
         )
     except KeyboardInterrupt:
