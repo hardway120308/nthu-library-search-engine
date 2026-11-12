@@ -80,7 +80,9 @@ class Book:
     @classmethod
     def from_details(cls, source_id: str, details: Mapping[str, str]) -> Book:
         """Create a book from the labels returned by the detail fetcher."""
-        values = {_normalise_label(key): value.strip() for key, value in details.items()}
+        values = {
+            _normalise_label(key): value.strip() for key, value in details.items()
+        }
 
         def value(*labels: str, default: str | None = "") -> str | None:
             for label in labels:
