@@ -1,10 +1,11 @@
 """SQLite connection template."""
 
 import sqlite3
-from contextlib import contextmanager
 from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from types import TracebackType
+from typing import Self
 
 
 class DatabaseConnection:
@@ -20,7 +21,7 @@ class DatabaseConnection:
         self.database_path = database_absolute_path
         self.raw_conn: sqlite3.Connection | None = None
 
-    def __enter__(self) -> "DatabaseConnection":
+    def __enter__(self) -> Self:
         """
         context manager for DatabaseConnection,
         create connection and set foreign key and stop autocommit to manage transactions on our own
@@ -45,7 +46,7 @@ class DatabaseConnection:
             self.raw_conn.close()
 
     @contextmanager
-    def transaction(self) -> Generator[sqlite3.Cursor, None, None]:
+    def transaction(self) -> Generator[sqlite3.Cursor]:
         """
         context manager for transaction,
         create cursor and commit when execute normally, rollback when exception occur

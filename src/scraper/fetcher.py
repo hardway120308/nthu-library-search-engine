@@ -27,7 +27,7 @@ class Fetcher:
         self,
         client: WebClient,
         *,
-        max_retries: int = 2,
+        max_retries: int = 4,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:
@@ -212,7 +212,7 @@ class SearchListFetcher(Fetcher):
         self,
         client: WebClient,
         *,
-        max_retries: int = 2,
+        max_retries: int = 4,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:
@@ -320,7 +320,7 @@ class BookDetailFetcher(Fetcher):
         client: WebClient,
         book_id: str,
         *,
-        max_retries: int = 2,
+        max_retries: int = 4,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:

@@ -34,6 +34,7 @@ uv run nthu-library-search-engine crawl \
 
 The crawler visits every available result page for each keyword and writes
 unique book IDs to `data/book_ids.txt`.
+Timeout operations are retried up to five total attempts.
 
 Common options:
 

@@ -1,11 +1,12 @@
 import asyncio
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
 from database.connection import DatabaseConnection
-from scraper.sync import SQLiteSynchronizer
 from scraper import entrypoint
+from scraper.sync import SQLiteSynchronizer
 
 
 class FakeClient:
@@ -18,7 +19,7 @@ class FakeClient:
 
 
 class FakeFetcher:
-    pages = [["book-1", "book-2"], ["book-2", "book-3"]]
+    pages: ClassVar[list[list[str]]] = [["book-1", "book-2"], ["book-2", "book-3"]]
 
     def __init__(self, client: FakeClient) -> None:
         self.client = client
@@ -38,7 +39,7 @@ class FakeFetcher:
 
 
 class KeywordFetcher(FakeFetcher):
-    keywords: list[str] = []
+    keywords: ClassVar[list[str]] = []
 
     async def visit(self, keyword: str) -> None:
         self.keywords.append(keyword)

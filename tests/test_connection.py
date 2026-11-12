@@ -24,10 +24,6 @@ def test_db_context_manager(tmp_path: Path):
         conn.raw_conn.cursor()
 
 
-def test_initialize_schema():
-    pass
-
-
 def test_transaction_context_manager(tmp_path: Path):
     with DatabaseConnection(tmp_path / "test.db") as conn:
         conn.initialize_schema()
