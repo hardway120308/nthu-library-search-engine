@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from database.connection import DatabaseConnection
+from database.models import Author, Publisher, Subject
 from database.repository import Book, BookRepository
 
 
@@ -31,3 +32,29 @@ def test_upsert_book_and_find_by_source_id(tmp_path: Path):
 
     res = repo.find_book_by_source_id("id1")
     assert res.authors == ("author1", "author3")
+
+
+def test_upsert_accepts_nested_book_metadata(tmp_path: Path):
+    with DatabaseConnection(tmp_path / "test.db") as db:
+        db.initialize_schema()
+
+    repo = BookRepository(db)
+    book = Book(
+        source_id="nested-id",
+        title="Nested title",
+        cover=None,
+        publish_year=2026,
+        summary="Summary",
+        language="zh-TW",
+        isbn="nested-isbn",
+        publisher=Publisher("Nested publisher"),
+        authors=(Author("Nested author"),),
+        subjects=(Subject("Nested subject"),),
+    )
+
+    repo.upsert(book)
+    result = repo.find_book_by_source_id("nested-id")
+
+    assert result.publisher == Publisher("Nested publisher")
+    assert result.authors == (Author("Nested author"),)
+    assert result.subjects == (Subject("Nested subject"),)

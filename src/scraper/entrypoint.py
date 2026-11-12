@@ -1,5 +1,6 @@
 """High-level scraper workflows for callers such as the CLI."""
 
+import asyncio
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -74,7 +75,7 @@ async def crawl_book_ids(
                     break
                 await fetcher.next_page()
     finally:
-        await client.close()
+        await _close_client_gracefully(client)
 
     return CrawlResult(
         pages_crawled=pages_crawled,
@@ -99,3 +100,13 @@ def _normalise_keywords(keywords: Sequence[str] | None) -> tuple[str, ...]:
     if not normalised:
         raise ValueError("at least one keyword is required")
     return tuple(normalised)
+
+
+async def _close_client_gracefully(client: WebClient) -> None:
+    """Finish browser cleanup even when the crawl task is cancelled."""
+    close_task = asyncio.create_task(client.close())
+    try:
+        await asyncio.shield(close_task)
+    except asyncio.CancelledError:
+        await close_task
+        raise

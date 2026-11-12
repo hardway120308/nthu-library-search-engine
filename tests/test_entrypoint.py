@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -118,6 +119,30 @@ async def test_crawl_book_ids_closes_client_on_keyboard_interrupt(
             client_factory=lambda **kwargs: client,
         )
 
+    assert client.closed
+
+
+@pytest.mark.asyncio
+async def test_close_client_gracefully_finishes_after_cancellation() -> None:
+    class SlowClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.close_started = asyncio.Event()
+            self.release_close = asyncio.Event()
+
+        async def close(self) -> None:
+            self.close_started.set()
+            await self.release_close.wait()
+            self.closed = True
+
+    client = SlowClient()
+    close_task = asyncio.create_task(entrypoint._close_client_gracefully(client))
+    await client.close_started.wait()
+    close_task.cancel()
+    client.release_close.set()
+
+    with pytest.raises(asyncio.CancelledError):
+        await close_task
     assert client.closed
 
 

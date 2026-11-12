@@ -50,7 +50,7 @@ class WebClient:
         if self._page is not None:
             return self._page
         self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.launch()
+        self._browser = await self._playwright.chromium.launch(headless=False)
         self._context = await self._browser.new_context(
             locale="zh-TW",
             user_agent=self.user_agent,
@@ -83,16 +83,24 @@ class WebClient:
         await self._page.screenshot(path=str(screenshot_path))
 
     async def close(self) -> None:
-        if self._context is not None:
-            await self._context.close()
-        if self._browser is not None:
-            await self._browser.close()
-        if self._playwright is not None:
-            await self._playwright.stop()
+        context = self._context
+        browser = self._browser
+        playwright = self._playwright
         self._page = None
         self._context = None
         self._browser = None
         self._playwright = None
+
+        try:
+            if context is not None:
+                await context.close()
+        finally:
+            try:
+                if browser is not None:
+                    await browser.close()
+            finally:
+                if playwright is not None:
+                    await playwright.stop()
 
     async def __aenter__(self) -> Self:
         await self.start()
@@ -100,8 +108,8 @@ class WebClient:
 
     async def __aexit__(
         self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: types.TracebackType | None,
+        _exc_type: type[BaseException] | None,
+        _exc_value: BaseException | None,
+        _traceback: types.TracebackType | None,
     ) -> None:
         await self.close()
