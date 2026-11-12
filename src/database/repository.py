@@ -283,7 +283,6 @@ class BookRepository:
                 raise LookupError("cannot find corresponding book by the source_id")
 
             res = dict(res)
-            print(res)
             res["authors"] = tuple(Author(name) for name in res["authors"].split(","))
             res["subjects"] = tuple(
                 Subject(name) for name in res["subjects"].split(",")
