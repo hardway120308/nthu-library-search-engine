@@ -9,6 +9,7 @@ dependencies = [
     "fastapi[standard]>=0.162.4",
     "playwright>=1.64.0",
     "pytest-asyncio>=1.4.0",
+    "python-dotenv>=1.2.4",
 ]
 
 [project.scripts]

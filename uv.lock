@@ -682,6 +682,7 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "playwright" },
     { name = "pytest-asyncio" },
+    { name = "python-dotenv" },
 ]
 
 [package.dev-dependencies]
@@ -695,6 +696,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.162.4" },
     { name = "playwright", specifier = ">=1.64.0" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
 ]
 
 [package.metadata.requires-dev]

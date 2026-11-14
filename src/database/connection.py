@@ -8,7 +8,7 @@ from types import TracebackType
 
 class DatabaseConnection:
 
-    def __init__(self, database_path: str):
+    def __init__(self, database_path: str = "src/database/nthulib.db"):
         """
         convert the relative path into absolue path
         and store it
