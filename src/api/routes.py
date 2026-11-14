@@ -50,7 +50,7 @@ def search_books(keyword: str):
             "subject": "subject1"}
 
 @app.get("/api/book")
-def get_book(source_id= 1):
+def get_book(source_id):
     # TODO: 依 source_id 取得單筆書目。
     # TODO: 找不到資料時回傳適當的 HTTP error。
 
