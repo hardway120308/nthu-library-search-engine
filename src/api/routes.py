@@ -73,8 +73,6 @@ def get_book(source_id= 1):
     bp.upsert_book(book)
     book = bp.find_book_by_source_id(source_id= source_id)
 
-    book = Book(**d)
-
     return book
 
 def get_statistics():
