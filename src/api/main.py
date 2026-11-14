@@ -15,10 +15,10 @@ from fastapi import FastAPI, APIRouter
 # TODO: 建立 FastAPI application factory。
 # TODO: 註冊 database、search 與 API route dependencies。
 
-api_router = APIRouter()
+app = FastAPI()
 
 def create_app():
-    app = FastAPI()
+    api_router = APIRouter()
     app.include_router(api_router)
     # TODO: 建立並設定 FastAPI application。
     # TODO: 搜尋功能尚未實作時，先保留 health 或基本狀態 endpoint。
