@@ -8,19 +8,12 @@ from database.repository import Book, BookRepository
 from search.inverted_index import inverted_index
 from search.tokenizer.tokenizer import Tokenizer
 
+import dataclasses
 # TODO: from fastapi import APIRouter, Depends, Query
 # TODO: from search.service import BookSearchService
 # TODO: from api.schemas import BookSearchResponse, BookResponse, StatisticsResponse
 
 app = FastAPI()
-
-@app.get("/")
-def root():
-    return {"message": "API is running"}
-
-@app.get("/api/search")
-def search():
-    return {"message": "search result"}
 
 def create_router():
     # TODO: 建立 APIRouter。
@@ -38,16 +31,28 @@ def search_books(keyword: str):
     # TODO: 讀取 query、author、isbn、subject、page 與 limit。
     # TODO: 呼叫 BookSearchService 並回傳 BookSearchResponse。
 
+    """
     tokens = Tokenizer.tokenize(keyword, {}, 1)
     source_ids = inverted_index.InvertedIndex.search(tokens)
     books = []
     for source_id in source_ids:
         books.append(BookRepository.find_by_source_id(source_id))
+    """
+    d = {"source_id": "source_id1",
+         "title": "title1",
+         "cover": "cover1",
+         "publish_year": "1",
+         "summary": "summary1",
+         "language": "language1",
+         "isbn": "isbn1",
+         "publisher": "publisher1",
+         "authors": ("author1", "author2"),
+         "subjects": ("subject1", "subject2")}
+    book = Book(**d)
+    books = [book] * 10
 
-    return {"source_id": "sourceid1",
-            "author": "author1",
-            "isbn": "isbn1",
-            "subject": "subject1"}
+    books = [dataclasses.asdict(book) for book in books]
+    return books
 
 @app.get("/api/book")
 def get_book(source_id):

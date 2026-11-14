@@ -2,15 +2,12 @@
 
 
 # TODO: from typing import List, Optional
-# TODO: from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field
 
 
-class BookResponse:
+class BookResponse(BaseModel):
     # TODO: 繼承 pydantic BaseModel。
     # TODO: 定義書目與館藏 response 欄位。
-
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError
 
 
 class BookSearchResponse:
