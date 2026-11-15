@@ -56,6 +56,7 @@ def test_sqlite_synchronizer_persists_unique_temporary_books(
     synchronizer.sync(["book-2", "book-3"])
 
     with DatabaseConnection(database_path) as database:
+        assert database.raw_conn is not None
         rows = database.raw_conn.execute(
             "SELECT source_id, title FROM books ORDER BY source_id"
         ).fetchall()
@@ -84,6 +85,7 @@ def test_sqlite_book_synchronizer_updates_book_details(tmp_path: Path) -> None:
     )
 
     with DatabaseConnection(database_path) as database:
+        assert database.raw_conn is not None
         row = database.raw_conn.execute(
             "SELECT title, isbn FROM books WHERE source_id = ?",
             ("book-1",),

@@ -65,3 +65,32 @@ Use `--help` for all options:
 ```bash
 uv run nthu-library-search-engine crawl --help
 ```
+
+## Chinese Tokenizer Vocabulary
+
+Use the Traditional Chinese vocabulary from
+[Cassotis Lexicon](https://github.com/shenmin/cassotis-lexicon):
+
+```bash
+uv run nthu-library-search-engine download-tokenizer-vocabulary
+```
+
+This command downloads the TSV dictionary, removes duplicates, sorts the
+entries, and generates `data/tokenizer/cassotis_tc.txt`. Use `--download-path`
+and `--output` to override the source and output paths.
+
+Cassotis Lexicon is licensed under **CC BY-SA 4.0**. Preserve the attribution
+and share-alike requirements when distributing the generated vocabulary.
+Load it at runtime as follows:
+
+```python
+from search.tokenizer.map_loader import MapLoader
+from search.tokenizer.tokenizer import Tokenizer
+
+vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
+tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
+tokens = tokenizer.tokenize("清華大學圖書館")
+```
+
+The vocabulary only changes the input data; it does not change the existing
+longest-match tokenization algorithm.

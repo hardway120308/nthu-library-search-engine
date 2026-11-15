@@ -6,11 +6,13 @@ import pytest
 
 from database.connection import DatabaseConnection
 from scraper import entrypoint
+from scraper.client import WebClient
 from scraper.sync import SQLiteSynchronizer
 
 
-class FakeClient:
+class FakeClient(WebClient):
     def __init__(self, **kwargs: object) -> None:
+        super().__init__()
         self.kwargs = kwargs
         self.closed = False
 
@@ -25,7 +27,7 @@ class FakeFetcher:
         self.client = client
         self.page_index = 0
 
-    async def visit(self) -> None:
+    async def visit(self, keyword: str | None = None) -> None:
         pass
 
     async def get_results(self) -> list[str]:
@@ -41,7 +43,8 @@ class FakeFetcher:
 class KeywordFetcher(FakeFetcher):
     keywords: ClassVar[list[str]] = []
 
-    async def visit(self, keyword: str) -> None:
+    async def visit(self, keyword: str | None = None) -> None:
+        assert keyword is not None
         self.keywords.append(keyword)
         self.page_index = 0
 
@@ -205,6 +208,18 @@ def test_cli_parser_accepts_database_output() -> None:
     assert arguments.database == Path("data/library.db")
 
 
+def test_cli_parser_accepts_tokenizer_download_options() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["download-tokenizer-vocabulary", "--output", "vocabulary.txt"]
+    )
+
+    assert arguments.command == "download-tokenizer-vocabulary"
+    assert arguments.output == Path("vocabulary.txt")
+    assert arguments.download_path == Path(".cache/dict_clean_tc.txt")
+
+
 def test_cli_parser_rejects_multiple_output_targets() -> None:
     from cli.main import build_argument_parser
 
@@ -232,6 +247,7 @@ async def test_update_book_details_updates_temporary_records(
     assert updated == 1
     assert client.closed
     with DatabaseConnection(database_path) as database:
+        assert database.raw_conn is not None
         row = database.raw_conn.execute(
             "SELECT title, isbn FROM books WHERE source_id = ?",
             ("book-1",),

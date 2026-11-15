@@ -1,8 +1,22 @@
 from pathlib import Path
+from typing import TypedDict
 
 from database.connection import DatabaseConnection
 from database.models import Author, Publisher, Subject
 from database.repository import Book, BookRepository
+
+
+class BookInfo(TypedDict):
+    source_id: str
+    title: str
+    cover: str | None
+    publish_year: int
+    summary: str
+    language: str
+    isbn: str
+    publisher: Publisher | str
+    authors: tuple[Author | str, ...]
+    subjects: tuple[Subject | str, ...]
 
 
 def test_upsert_book_and_find_by_source_id(tmp_path: Path):
@@ -11,7 +25,7 @@ def test_upsert_book_and_find_by_source_id(tmp_path: Path):
 
     repo = BookRepository(db)
 
-    info1 = {
+    info1: BookInfo = {
         "source_id": "id1",
         "title": "title1",
         "cover": "cover1",
