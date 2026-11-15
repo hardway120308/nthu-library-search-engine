@@ -3,16 +3,16 @@ from collections import Counter, defaultdict
 
 
 class TFIDF:
-    def __init__(self, documents: list[list[str]]):
-        self.idf = {}
-        self.tfidf = []
+    def __init__(self, documents: list[list[str]]) -> None:
+        self.idf: dict[str, float] = {}
+        self.tfidf: list[dict[str, float]] = []
         self.documents = documents
 
-    def fit(self):
+    def fit(self) -> None:
         """
         calculate idf for all tokens in documents
         """
-        d = defaultdict(int)
+        d: defaultdict[str, int] = defaultdict(int)
         for document in self.documents:
             for token in set(document):
                 d[token] += 1
@@ -21,7 +21,7 @@ class TFIDF:
         for token in d:
             self.idf[token] = math.log((n + 1) / (d[token] + 1))
 
-    def transform(self):
+    def transform(self) -> None:
         """
         calculate tf for all tokens in documents
         """
@@ -35,14 +35,14 @@ class TFIDF:
 
             self.tfidf.append(cur_tfidf)
 
-    def fit_transform(self):
+    def fit_transform(self) -> list[dict[str, float]]:
         self.fit()
         self.transform()
 
         return self.tfidf
 
 
-def main():
+def main() -> None:
     documents = [["t1", "t2"], ["t2", "t3"]]
     score = TFIDF(documents)
     print(score.fit_transform())
