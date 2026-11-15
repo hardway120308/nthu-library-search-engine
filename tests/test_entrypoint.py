@@ -205,6 +205,18 @@ def test_cli_parser_accepts_database_output() -> None:
     assert arguments.database == Path("data/library.db")
 
 
+def test_cli_parser_accepts_tokenizer_download_options() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["download-tokenizer-vocabulary", "--output", "vocabulary.txt"]
+    )
+
+    assert arguments.command == "download-tokenizer-vocabulary"
+    assert arguments.output == Path("vocabulary.txt")
+    assert arguments.download_path == Path(".cache/dict_clean_tc.txt")
+
+
 def test_cli_parser_rejects_multiple_output_targets() -> None:
     from cli.main import build_argument_parser
 
