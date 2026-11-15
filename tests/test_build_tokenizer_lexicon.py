@@ -13,9 +13,7 @@ def test_build_lexicon_writes_unique_words_for_map_loader(tmp_path: Path) -> Non
     source = tmp_path / "source.tsv"
     destination = tmp_path / "vocabulary.txt"
     source.write_text(
-        "ciyu\t圖書館\t1\n"
-        "tushuguan\t圖書館\t2\n"
-        "xuexiao\t學校\t3\n",
+        "ciyu\t圖書館\t1\ntushuguan\t圖書館\t2\nxuexiao\t學校\t3\n",
         encoding="utf-8",
     )
 
@@ -40,15 +38,20 @@ def test_download_tokenizer_vocabulary_downloads_and_converts(
         def read(self) -> bytes:
             return "ciyu\t圖書館\t1\nxuexiao\t學校\t2\n".encode()
 
-    monkeypatch.setattr(tokenizer_module, "urlopen", lambda *args, **kwargs: FakeResponse())
+    monkeypatch.setattr(
+        tokenizer_module, "urlopen", lambda *args, **kwargs: FakeResponse()
+    )
     download_path = tmp_path / "cache" / "source.tsv"
     output_path = tmp_path / "data" / "vocabulary.txt"
 
-    assert download_tokenizer_vocabulary(
-        "https://example.test/dictionary.tsv",
-        download_path,
-        output_path,
-    ) == 2
+    assert (
+        download_tokenizer_vocabulary(
+            "https://example.test/dictionary.tsv",
+            download_path,
+            output_path,
+        )
+        == 2
+    )
     assert download_path.exists()
     assert MapLoader(output_path).mp == {"圖書館", "學校"}
 
