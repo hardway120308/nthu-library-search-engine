@@ -2,12 +2,13 @@
 
 
 from fastapi import APIRouter, HTTPException
+from search.tokenizer import Tokenizer
 
-# TODO: from fastapi import APIRouter, Depends, Query
-# TODO: from search.service import BookSearchService
 from api.schemas import DetailedBookResponse, ShortBookResponse
 from database.connection import DatabaseConnection
 from database.repository import BookRepository
+from search.service import BookSearchService
+from search.tokenizer.map_loader import MapLoader
 
 
 def create_router():
@@ -37,18 +38,14 @@ def get_search_service():
 
 def search_books(keyword: str):
 
-    """
-    tokens = Tokenizer.tokenize(keyword, {}, 1)
-    source_ids = inverted_index.InvertedIndex.search(tokens)
-    books = []
-    for source_id in source_ids:
-        books.append(BookRepository.find_by_source_id(source_id))
-    """
-
-    source_ids = ["alma990002041110206774", "alma990002660250206774", "alma990002087310206774"]
+    vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
+    tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
     conn = DatabaseConnection("data/library.db")
-    bp = BookRepository(conn)
-    books = [bp.find_book_by_source_id(source_id) for source_id in source_ids]
+    repo = BookRepository(conn)
+    service = BookSearchService(repo, tokenizer)
+    results = service.search(keyword)
+    books = [res.book for res in results]
+
     return books
 
 def get_book(source_id):

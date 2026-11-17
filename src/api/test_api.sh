@@ -2,4 +2,4 @@ echo -e "test single book query api\n"
 curl http://127.0.0.1:8000/api/book?source_id=alma990002041110206774
 
 echo -e "\ntest search api\n"
-curl http://127.0.0.1:8000/api/search?keyword=test
+curl http://127.0.0.1:8000/api/search?keyword=PHP
