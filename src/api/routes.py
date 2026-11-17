@@ -1,9 +1,7 @@
 """FastAPI route template."""
 
 
-import dataclasses
-
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 # TODO: from fastapi import APIRouter, Depends, Query
 # TODO: from search.service import BookSearchService
@@ -50,7 +48,11 @@ def get_book(source_id):
 
     conn = DatabaseConnection("data/library.db")
     bp = BookRepository(conn)
-    book = bp.find_book_by_source_id(source_id= source_id)
+    try:
+        book = bp.find_book_by_source_id(source_id= source_id)
+
+    except LookupError:
+        raise HTTPException(status_code= 404, detail= "book not found")
 
     return book
 
