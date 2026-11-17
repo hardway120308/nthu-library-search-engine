@@ -1,12 +1,18 @@
+import asyncio
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
-import scraper.entrypoint as entrypoint
+from database.connection import DatabaseConnection
+from scraper import entrypoint
+from scraper.client import WebClient
+from scraper.sync import SQLiteSynchronizer
 
 
-class FakeClient:
+class FakeClient(WebClient):
     def __init__(self, **kwargs: object) -> None:
+        super().__init__()
         self.kwargs = kwargs
         self.closed = False
 
@@ -15,13 +21,13 @@ class FakeClient:
 
 
 class FakeFetcher:
-    pages = [["book-1", "book-2"], ["book-2", "book-3"]]
+    pages: ClassVar[list[list[str]]] = [["book-1", "book-2"], ["book-2", "book-3"]]
 
     def __init__(self, client: FakeClient) -> None:
         self.client = client
         self.page_index = 0
 
-    async def visit(self) -> None:
+    async def visit(self, keyword: str | None = None) -> None:
         pass
 
     async def get_results(self) -> list[str]:
@@ -34,9 +40,34 @@ class FakeFetcher:
         self.page_index += 1
 
 
+class KeywordFetcher(FakeFetcher):
+    keywords: ClassVar[list[str]] = []
+
+    async def visit(self, keyword: str | None = None) -> None:
+        assert keyword is not None
+        self.keywords.append(keyword)
+        self.page_index = 0
+
+
 class InterruptingFetcher(FakeFetcher):
     async def get_results(self) -> list[str]:
         raise KeyboardInterrupt
+
+
+class DetailFetcher:
+    def __init__(self, client: FakeClient, book_id: str) -> None:
+        self.book_id = book_id
+
+    async def visit(self) -> None:
+        pass
+
+    async def get_details(self) -> dict[str, str]:
+        return {
+            "Title": f"Title {self.book_id}",
+            "Author": "Author",
+            "Publisher": "Publisher",
+            "ISBN": f"isbn-{self.book_id}",
+        }
 
 
 @pytest.mark.asyncio
@@ -49,7 +80,7 @@ async def test_crawl_book_ids_creates_client_crawls_and_closes(
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
-        client_factory=lambda **kwargs: client,
+        client_factory=lambda: client,
     )
 
     assert result.pages_crawled == 2
@@ -69,12 +100,31 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
-        client_factory=lambda **kwargs: client,
+        client_factory=lambda: client,
     )
 
     assert result.pages_crawled == 1
     assert result.book_ids_found == 1
     FakeFetcher.pages = [["book-1", "book-2"], ["book-2", "book-3"]]
+
+
+@pytest.mark.asyncio
+async def test_crawl_book_ids_searches_each_keyword(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient()
+    KeywordFetcher.keywords = []
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", KeywordFetcher)
+
+    result = await entrypoint.crawl_book_ids(
+        tmp_path / "book_ids.txt",
+        keywords=["python", "python", "database"],
+        client_factory=lambda: client,
+    )
+
+    assert result.pages_crawled == 4
+    assert KeywordFetcher.keywords == ["python", "database"]
 
 
 @pytest.mark.asyncio
@@ -94,24 +144,122 @@ async def test_crawl_book_ids_closes_client_on_keyboard_interrupt(
     assert client.closed
 
 
+@pytest.mark.asyncio
+async def test_close_client_gracefully_finishes_after_cancellation() -> None:
+    class SlowClient(FakeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.close_started = asyncio.Event()
+            self.release_close = asyncio.Event()
+
+        async def close(self) -> None:
+            self.close_started.set()
+            await self.release_close.wait()
+            self.closed = True
+
+    client = SlowClient()
+    close_task = asyncio.create_task(entrypoint._close_client_gracefully(client))
+    await client.close_started.wait()
+    close_task.cancel()
+    client.release_close.set()
+
+    with pytest.raises(asyncio.CancelledError):
+        await close_task
+    assert client.closed
+
+
 def test_cli_parser_has_crawl_options() -> None:
     from cli.main import build_argument_parser
 
-    arguments = build_argument_parser().parse_args(
-        ["crawl", "--output", "ids.txt", "--headless"]
-    )
+    arguments = build_argument_parser().parse_args(["crawl", "--output", "ids.txt"])
 
     assert arguments.command == "crawl"
     assert arguments.output == Path("ids.txt")
-    assert arguments.headless
+    assert arguments.database is None
     assert arguments.log_level == "INFO"
 
 
 def test_cli_parser_accepts_log_level() -> None:
     from cli.main import build_argument_parser
 
-    arguments = build_argument_parser().parse_args(
-        ["crawl", "--log-level", "DEBUG"]
-    )
+    arguments = build_argument_parser().parse_args(["crawl", "--log-level", "DEBUG"])
 
     assert arguments.log_level == "DEBUG"
+
+
+def test_cli_parser_accepts_repeated_keywords() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["crawl", "--keyword", "python", "--keyword", "database"]
+    )
+
+    assert arguments.keywords == ["python", "database"]
+
+
+def test_cli_parser_accepts_database_output() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["crawl", "--database", "data/library.db"]
+    )
+
+    assert arguments.output is None
+    assert arguments.database == Path("data/library.db")
+
+
+def test_cli_parser_accepts_tokenizer_download_options() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["download-tokenizer-vocabulary", "--output", "vocabulary.txt"]
+    )
+
+    assert arguments.command == "download-tokenizer-vocabulary"
+    assert arguments.output == Path("vocabulary.txt")
+    assert arguments.download_path == Path(".cache/dict_clean_tc.txt")
+
+
+def test_cli_parser_rejects_multiple_output_targets() -> None:
+    from cli.main import build_argument_parser
+
+    with pytest.raises(SystemExit):
+        build_argument_parser().parse_args(
+            ["crawl", "--output", "ids.txt", "--database", "data/library.db"]
+        )
+
+
+@pytest.mark.asyncio
+async def test_update_book_details_updates_temporary_records(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_path = tmp_path / "books.db"
+    SQLiteSynchronizer(database_path).sync(["book-1"])
+    client = FakeClient()
+    monkeypatch.setattr(entrypoint, "BookDetailFetcher", DetailFetcher)
+
+    updated = await entrypoint.update_book_details(
+        database_path,
+        client_factory=lambda: client,
+    )
+
+    assert updated == 1
+    assert client.closed
+    with DatabaseConnection(database_path) as database:
+        assert database.raw_conn is not None
+        row = database.raw_conn.execute(
+            "SELECT title, isbn FROM books WHERE source_id = ?",
+            ("book-1",),
+        ).fetchone()
+    assert row == ("Title book-1", "isbn-book-1")
+
+
+def test_cli_parser_accepts_update_details_command() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        ["update-details", "--database", "data/library.db"]
+    )
+
+    assert arguments.command == "update-details"

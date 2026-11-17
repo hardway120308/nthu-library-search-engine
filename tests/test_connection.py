@@ -9,21 +9,22 @@ from database.connection import DatabaseConnection
 class DummyError(Exception):
     pass
 
+
 def test_db_context_manager(tmp_path: Path):
     with DatabaseConnection(tmp_path / "test.db") as conn:
         assert conn.raw_conn is not None
 
     with pytest.raises(sqlite3.ProgrammingError):
+        assert conn.raw_conn is not None
         conn.raw_conn.cursor()
 
     with pytest.raises(DummyError), DatabaseConnection(tmp_path / "test.db") as conn:
         raise DummyError
 
     with pytest.raises(sqlite3.ProgrammingError):
+        assert conn.raw_conn is not None
         conn.raw_conn.cursor()
 
-def test_initialize_schema():
-    pass
 
 def test_transaction_context_manager(tmp_path: Path):
     with DatabaseConnection(tmp_path / "test.db") as conn:
@@ -32,6 +33,6 @@ def test_transaction_context_manager(tmp_path: Path):
             cursor.execute("INSERT INTO publishers(id, name) VALUES('1', 'test')")
             raise DummyError
 
+        assert conn.raw_conn is not None
         cursor = conn.raw_conn.cursor()
         assert cursor.fetchone() is None
-

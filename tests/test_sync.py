@@ -2,7 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from scraper.sync import CrawlSynchronizer, SQLiteSynchronizer, TextFileSynchronizer
+from database.connection import DatabaseConnection
+from database.models import Book
+from scraper.sync import (
+    CrawlSynchronizer,
+    SQLiteBookSynchronizer,
+    SQLiteSynchronizer,
+    TextFileSynchronizer,
+)
 
 
 def test_text_file_synchronizer_persists_unique_book_ids(tmp_path: Path) -> None:
@@ -39,6 +46,49 @@ def test_synchronizers_share_common_interface() -> None:
     assert issubclass(SQLiteSynchronizer, CrawlSynchronizer)
 
 
-def test_sqlite_synchronizer_is_explicitly_not_implemented() -> None:
-    with pytest.raises(NotImplementedError, match="SQLite"):
-        SQLiteSynchronizer().sync(["book-1"])
+def test_sqlite_synchronizer_persists_unique_temporary_books(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "books.db"
+    synchronizer = SQLiteSynchronizer(database_path)
+
+    synchronizer.sync([" book-1 ", "book-2", "book-1"])
+    synchronizer.sync(["book-2", "book-3"])
+
+    with DatabaseConnection(database_path) as database:
+        assert database.raw_conn is not None
+        rows = database.raw_conn.execute(
+            "SELECT source_id, title FROM books ORDER BY source_id"
+        ).fetchall()
+
+    assert rows == [
+        ("book-1", "暫存書籍"),
+        ("book-2", "暫存書籍"),
+        ("book-3", "暫存書籍"),
+    ]
+
+
+def test_sqlite_book_synchronizer_updates_book_details(tmp_path: Path) -> None:
+    database_path = tmp_path / "books.db"
+    SQLiteSynchronizer(database_path).sync(["book-1"])
+
+    SQLiteBookSynchronizer(database_path).sync(
+        Book.from_details(
+            "book-1",
+            {
+                "Title": "Updated title",
+                "Author": "Author",
+                "Publisher": "Publisher",
+                "ISBN": "isbn-1",
+            },
+        )
+    )
+
+    with DatabaseConnection(database_path) as database:
+        assert database.raw_conn is not None
+        row = database.raw_conn.execute(
+            "SELECT title, isbn FROM books WHERE source_id = ?",
+            ("book-1",),
+        ).fetchone()
+
+    assert row == ("Updated title", "isbn-1")

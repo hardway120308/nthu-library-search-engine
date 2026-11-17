@@ -1,4 +1,3 @@
+from .tokenizer import Tokenizer
 
-# from tokenizer import Tokenizer
-
-__all__ = ["tokenizer", "Tokenizer"]
+__all__ = ["Tokenizer", "tokenizer"]

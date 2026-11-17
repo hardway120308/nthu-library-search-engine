@@ -1,78 +1,96 @@
 # NTHU Library Search Engine
 
-## 安裝
+## Requirements
+
+- Python `>= 3.14`
+- [`uv`](https://docs.astral.sh/uv/)
+- Playwright Chromium
+
+Install dependencies:
 
 ```bash
 uv sync
+uv run playwright install chromium
 ```
 
-首次使用前，先建立 NTHU 登入狀態：
+The crawler always opens a visible browser. Complete the NTHU login in the
+browser and press Enter in the terminal when prompted.
 
-```bash
-uv run python -m scraper.auth
-```
+## Usage
 
-請在開啟的瀏覽器中完成登入，回到終端機按 Enter。登入狀態預設儲存於：
-
-```text
-.auth/nthu-storage-state.json
-```
-
-請勿將此檔案提交或分享。登入狀態失效時，重新執行登入指令即可。
-
-## 執行爬蟲
+Run a crawl:
 
 ```bash
 uv run nthu-library-search-engine crawl
 ```
 
-不能使用headless，因爲每次清大圖書館會讓你登出，所以需要在terminal外面的瀏覽器時刻監視，確保保持在登入狀態。
-
-預設值：
-
-| 選項 | 預設值 | 說明 |
-|---|---|---|
-| `--output` | `data/book_ids.txt` | 儲存 book ID 的文字檔 |
-| `--storage-state` | `.auth/nthu-storage-state.json` | Playwright 登入狀態 |
-| `--log-level` | `INFO` | 終端機 log 等級 |
-| `--headless` | 關閉 | 是否以無頭模式執行瀏覽器 |
-
-程式會自動爬取所有可用頁面，直到沒有下一頁或沒有新的 book ID。
-同一個 book ID 不會重複寫入輸出檔案。
-
-### 指定輸出檔案
+Search specific keywords by repeating `--keyword`:
 
 ```bash
 uv run nthu-library-search-engine crawl \
-  --output data/my_book_ids.txt
+  --keyword "圖書館" \
+  --keyword "資訊工程"
 ```
 
-### 指定登入狀態檔
+The crawler visits every available result page for each keyword and writes
+unique book IDs to `data/book_ids.txt`.
+Timeout operations are retried up to five total attempts.
+
+Common options:
 
 ```bash
 uv run nthu-library-search-engine crawl \
-  --storage-state /path/to/nthu-storage-state.json
+  --output data/my_book_ids.txt \
+  --log-level INFO
 ```
 
-### 調整 log 顯示等級
-
-可用等級為 `DEBUG`、`INFO`、`WARNING`、`ERROR`：
+Write temporary book records to SQLite instead:
 
 ```bash
-uv run nthu-library-search-engine crawl --log-level DEBUG
-uv run nthu-library-search-engine crawl --log-level WARNING
+uv run nthu-library-search-engine crawl \
+  --database data/library.db
 ```
 
-### 中斷爬蟲
+Use either `--output` or `--database`, not both.
 
-執行中按下 `Ctrl+C` 會關閉瀏覽器並結束程式。
-
-如果爬蟲遇到 timeout，在最後一次 retry 前會暫停，讓使用者檢查或登入
-已開啟的瀏覽器。完成後回到終端機按 Enter 繼續。
-
-## 查看指令說明
+Fetch details for all temporary records in an existing SQLite database:
 
 ```bash
-uv run nthu-library-search-engine --help
+uv run nthu-library-search-engine update-details \
+  --database data/library.db
+```
+
+Use `--help` for all options:
+
+```bash
 uv run nthu-library-search-engine crawl --help
 ```
+
+## Chinese Tokenizer Vocabulary
+
+Use the Traditional Chinese vocabulary from
+[Cassotis Lexicon](https://github.com/shenmin/cassotis-lexicon):
+
+```bash
+uv run nthu-library-search-engine download-tokenizer-vocabulary
+```
+
+This command downloads the TSV dictionary, removes duplicates, sorts the
+entries, and generates `data/tokenizer/cassotis_tc.txt`. Use `--download-path`
+and `--output` to override the source and output paths.
+
+Cassotis Lexicon is licensed under **CC BY-SA 4.0**. Preserve the attribution
+and share-alike requirements when distributing the generated vocabulary.
+Load it at runtime as follows:
+
+```python
+from search.tokenizer.map_loader import MapLoader
+from search.tokenizer.tokenizer import Tokenizer
+
+vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
+tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
+tokens = tokenizer.tokenize("清華大學圖書館")
+```
+
+The vocabulary only changes the input data; it does not change the existing
+longest-match tokenization algorithm.

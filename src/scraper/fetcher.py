@@ -4,6 +4,7 @@ import re
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from typing import TypeVar, cast
+from urllib.parse import quote
 
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
@@ -26,7 +27,7 @@ class Fetcher:
         self,
         client: WebClient,
         *,
-        max_retries: int = 2,
+        max_retries: int = 4,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:
@@ -194,18 +195,24 @@ class Fetcher:
 
 
 class SearchListFetcher(Fetcher):
-    """Fetch search results and handle with parsing logics"""
+    """Fetch paginated search results for a keyword."""
 
-    URL = (
-        "https://nthu.primo.exlibrisgroup.com/discovery/search?query=any,contains,1&tab=Everything&search_scope=MyInst_and_CI_NoResearch"
-        "&vid=886UST_NTHU:886UST_NTHU&mfacet=rtype,include,books,1&mfacet=lang,include,eng,1&mfacet=lang,include,chi,1&lang=zh-tw&offset=0"
+    SEARCH_URL = (
+        "https://nthu.primo.exlibrisgroup.com/discovery/search?"
+        "query=any,contains,{keyword}&tab=Everything&"
+        "search_scope=MyInst_and_CI_NoResearch&"
+        "vid=886UST_NTHU:886UST_NTHU&"
+        "mfacet=rtype,include,books,1&"
+        "mfacet=lang,include,eng,1&mfacet=lang,include,chi,1&"
+        "lang=zh-tw&offset=0"
     )
+    DEFAULT_KEYWORD = "*"
 
     def __init__(
         self,
         client: WebClient,
         *,
-        max_retries: int = 2,
+        max_retries: int = 4,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:
@@ -216,15 +223,23 @@ class SearchListFetcher(Fetcher):
             backoff_factor=backoff_factor,
         )
 
-    def get_url(self) -> str:
-        """Return the current page's URL"""
-        return self.client.page.url if self.client.page else self.URL
+    @classmethod
+    def build_url(cls, keyword: str = DEFAULT_KEYWORD) -> str:
+        """Build a search URL for one keyword."""
+        keyword = keyword.strip()
+        if not keyword:
+            raise ValueError("keyword must not be empty")
+        return cls.SEARCH_URL.format(keyword=quote(keyword, safe=""))
 
-    async def visit(self) -> None:
-        """Visit the search result page"""
+    def get_url(self) -> str:
+        """Return the current page's URL."""
+        return self.client.page.url
+
+    async def visit(self, keyword: str = DEFAULT_KEYWORD) -> None:
+        """Visit the first result page for a keyword."""
 
         async def operation() -> None:
-            await self._visit(self.URL)
+            await self._visit(self.build_url(keyword))
             await self._scroll_to_bottom_once()
             await self._change_results_count_per_page_once()
 
@@ -292,7 +307,7 @@ class BookDetailFetcher(Fetcher):
 
     URL = (
         "https://nthu.primo.exlibrisgroup.com/discovery/fulldisplay?docid={book_id}&context=L&vid=886UST_NTHU:886UST_NTHU&lang=zh-tw"
-        "&search_scope=MyInst_and_CI_NoResearch&adaptor=Local%20Search%20Engine&tab=Everything&query=any,contains,1&offset=0"
+        "&search_scope=MyInst_and_CI_NoResearch&adaptor=Local%20Search%20Engine&tab=Everything&query=any,contains,*&offset=0"
     )
 
     @property
@@ -305,7 +320,7 @@ class BookDetailFetcher(Fetcher):
         client: WebClient,
         book_id: str,
         *,
-        max_retries: int = 2,
+        max_retries: int = 4,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:

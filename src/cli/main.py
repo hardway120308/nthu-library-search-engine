@@ -1,83 +1,65 @@
-"""Command-line interface for scraper workflows."""
+"""Command-line interface for the NTHU library search engine."""
 
 import argparse
-import asyncio
 import logging
 from pathlib import Path
 
-from scraper.entrypoint import crawl_book_ids
+from cli.scraper import (
+    add_scraper_commands,
+    run_crawl_command,
+    run_update_details_command,
+)
+from cli.tokenizer import (
+    CASSOTIS_TRADITIONAL_DICTIONARY_URL,
+    download_tokenizer_vocabulary,
+)
 
 Logger = logging.getLogger(__name__)
-LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-
-
-def configure_logging(level: str) -> None:
-    """Configure terminal logging for CLI commands."""
-    logging.basicConfig(
-        level=getattr(logging, level),
-        format=LOG_FORMAT,
-        datefmt="%Y-%m-%d %H:%M:%S",
-        force=True,
-    )
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nthu-library-search-engine",
-        description="Crawl NTHU library search results and persist book IDs.",
+        description="NTHU library search engine command-line interface.",
     )
     subparsers = parser.add_subparsers(dest="command")
-    crawl_parser = subparsers.add_parser(
-        "crawl",
-        help="crawl search-result book IDs and save them to a text file",
+    add_scraper_commands(subparsers)
+    tokenizer_parser = subparsers.add_parser(
+        "download-tokenizer-vocabulary",
+        help="download and prepare the Traditional Chinese tokenizer vocabulary",
     )
-    crawl_parser.add_argument(
+    tokenizer_parser.add_argument(
+        "--source-url",
+        default=CASSOTIS_TRADITIONAL_DICTIONARY_URL,
+        help="URL of the source TSV dictionary",
+    )
+    tokenizer_parser.add_argument(
+        "--download-path",
+        type=Path,
+        default=Path(".cache/dict_clean_tc.txt"),
+        help="local path for the downloaded source dictionary",
+    )
+    tokenizer_parser.add_argument(
         "--output",
         type=Path,
-        default=Path("data/book_ids.txt"),
-        help="text file for one book ID per line (default: data/book_ids.txt)",
-    )
-    crawl_parser.add_argument(
-        "--storage-state",
-        type=Path,
-        default=Path(".auth/nthu-storage-state.json"),
-        help="Playwright storage-state file (default: .auth/nthu-storage-state.json)",
-    )
-    crawl_parser.add_argument(
-        "--headless",
-        action="store_true",
-        help="run Chromium without opening a visible browser",
-    )
-    crawl_parser.add_argument(
-        "--log-level",
-        choices=("DEBUG", "INFO", "WARNING", "ERROR"),
-        default="INFO",
-        help="logging verbosity (default: INFO)",
+        default=Path("data/tokenizer/cassotis_tc.txt"),
+        help="output path for the MapLoader vocabulary",
     )
     return parser
 
 
-def run_crawl_command(arguments: argparse.Namespace) -> int:
-    configure_logging(arguments.log_level)
+def run_download_tokenizer_vocabulary_command(arguments: argparse.Namespace) -> int:
     try:
-        result = asyncio.run(
-            crawl_book_ids(
-                arguments.output,
-                headless=arguments.headless,
-                storage_state_path=arguments.storage_state,
-            )
+        count = download_tokenizer_vocabulary(
+            arguments.source_url,
+            arguments.download_path,
+            arguments.output,
         )
-    except KeyboardInterrupt:
-        Logger.info("Crawl interrupted; browser shut down.")
-        return 130
-    except (OSError, RuntimeError, ValueError) as error:
-        Logger.error("Crawl failed: %s", error)
+    except (OSError, ValueError) as error:
+        Logger.error("Tokenizer vocabulary download failed: %s", error)
         return 1
 
-    print(
-        f"Crawled {result.pages_crawled} page(s), found "
-        f"{result.book_ids_found} unique book ID(s). Saved to {arguments.output}."
-    )
+    print(f"Wrote {count} unique word(s) to {arguments.output}.")
     return 0
 
 
@@ -86,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     if arguments.command == "crawl":
         return run_crawl_command(arguments)
+    if arguments.command == "update-details":
+        return run_update_details_command(arguments)
+    if arguments.command == "download-tokenizer-vocabulary":
+        return run_download_tokenizer_vocabulary_command(arguments)
     parser.print_help()
     return 0
 
