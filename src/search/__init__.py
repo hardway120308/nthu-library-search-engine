@@ -1,4 +1,5 @@
 """Search workspace package."""
 
+from .search_engine import SearchEngine
 
-# TODO: 搜尋功能完成後暴露 search service interfaces。
+__all__ = ["SearchEngine"]

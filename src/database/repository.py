@@ -244,6 +244,58 @@ class BookRepository:
             ).fetchall()
             return [row[0] for row in rows]
 
+    def find_all_books(self) -> list[Book]:
+        """Return all books with the metadata needed for full-text search."""
+        with self.db as conn:
+            if conn.raw_conn is None:
+                raise RuntimeError("Database connection is not open")
+            conn.raw_conn.row_factory = sqlite3.Row
+            rows = conn.raw_conn.execute(
+                """
+                SELECT
+                    books.source_id,
+                    books.title,
+                    books.cover,
+                    books.publish_year,
+                    books.summary,
+                    books.language,
+                    books.isbn,
+                    publishers.name AS publisher,
+                    GROUP_CONCAT(DISTINCT authors.name) AS authors,
+                    GROUP_CONCAT(DISTINCT subjects.name) AS subjects
+                FROM books
+                LEFT JOIN publishers ON books.publisher_id = publishers.id
+                LEFT JOIN book_authors ON books.id = book_authors.book_id
+                LEFT JOIN authors ON book_authors.author_id = authors.id
+                LEFT JOIN book_subjects ON books.id = book_subjects.book_id
+                LEFT JOIN subjects ON book_subjects.subject_id = subjects.id
+                GROUP BY books.id
+                ORDER BY books.id
+                """
+            ).fetchall()
+
+            books: list[Book] = []
+            for row in rows:
+                author_names = (row["authors"] or "").split(",")
+                subject_names = (row["subjects"] or "").split(",")
+                books.append(
+                    Book(
+                        source_id=row["source_id"],
+                        title=row["title"],
+                        cover=row["cover"],
+                        publish_year=int(row["publish_year"]),
+                        summary=row["summary"] or "",
+                        language=row["language"],
+                        isbn=row["isbn"],
+                        publisher=row["publisher"] or "unknown",
+                        authors=tuple(name for name in author_names if name)
+                        or ("unknown",),
+                        subjects=tuple(name for name in subject_names if name)
+                        or ("unknown",),
+                    )
+                )
+            return books
+
     def find_book_by_source_id(self, source_id: str) -> Book:
         """
         return a instance of Book contain the information corresponding to the given source_id
