@@ -94,3 +94,23 @@ tokens = tokenizer.tokenize("清華大學圖書館")
 
 The vocabulary only changes the input data; it does not change the existing
 longest-match tokenization algorithm.
+
+
+## Set Environment Variable
+
+First, create a `.env` file in the project root directory
+
+In Development
+```
+HOST=127.0.0.1
+PORT=8000
+RELOAD=True
+```
+
+In production
+```
+HOST=0.0.0.0
+PORT=8000
+RELOAD=False
+```
+
