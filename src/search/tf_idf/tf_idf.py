@@ -12,6 +12,7 @@ class TFIDF:
         """
         calculate idf for all tokens in documents
         """
+        self.idf = {}
         d: defaultdict[str, int] = defaultdict(int)
         for document in self.documents:
             for token in set(document):
@@ -25,29 +26,75 @@ class TFIDF:
         """
         calculate tf for all tokens in documents
         """
+        self.tfidf = []
         for document in self.documents:
             c = Counter(document)
             cur_tfidf = {}
             n = len(document)
             for token, cnt in c.items():
-                tf = cnt / n
+                tf = cnt / n if n else 0
                 cur_tfidf[token] = self.idf[token] * tf
 
             self.tfidf.append(cur_tfidf)
 
     def fit_transform(self) -> list[dict[str, float]]:
+        """
+        Fill the idf and tfidf attributes by fitting the model to the documents and transforming them into TF-IDF vectors.
+        """
         self.fit()
         self.transform()
 
         return self.tfidf
 
+    def transform_query(self, query: list[str]) -> dict[str, float]:
+        """Return the TF-IDF vector for a query using the fitted IDF values."""
+        counts = Counter(query)
+        length = len(query)
+        if not length:
+            return {}
 
-def main() -> None:
-    documents = [["t1", "t2"], ["t2", "t3"]]
-    score = TFIDF(documents)
-    print(score.fit_transform())
-    print(score.idf)
+        return {
+            token: (count / length) * self.idf[token]
+            for token, count in counts.items()
+            if token in self.idf
+        }
 
+    @staticmethod
+    def cosine_similarity(left: dict[str, float], right: dict[str, float]) -> float:
+        """Return the cosine similarity between two sparse vectors(represented as dictionaries)."""
+        common_tokens = left.keys() & right.keys()
+        numerator = sum(left[token] * right[token] for token in common_tokens)
+        left_norm = math.sqrt(sum(value**2 for value in left.values()))
+        right_norm = math.sqrt(sum(value**2 for value in right.values()))
 
-if __name__ == "__main__":
-    main()
+        if left_norm == 0 or right_norm == 0:
+            return 0.0
+        return numerator / (left_norm * right_norm)
+
+    def search(
+        self, query: list[str], limit: int | None = None
+    ) -> list[tuple[int, float]]:
+        """Rank documents by their cosine similarity to a tokenized query.
+
+        @param query: A list of tokens representing the search query.
+        @param limit: If provided, return at most this many results. Must be non-negative.
+
+        Results contain ``(document_index, score)`` pairs ordered by descending
+        score. Documents with a zero score are omitted.
+        """
+        if len(self.tfidf) != len(self.documents):
+            self.fit_transform()
+
+        query_vector = self.transform_query(query)
+        scored = [
+            (index, self.cosine_similarity(query_vector, document_vector))
+            for index, document_vector in enumerate(self.tfidf)
+        ]
+        scored = [(index, score) for index, score in scored if score > 0]
+        scored.sort(key=lambda result: (-result[1], result[0]))
+
+        if limit is not None:
+            if limit < 0:
+                raise ValueError("limit must be non-negative")
+            return scored[:limit]
+        return scored

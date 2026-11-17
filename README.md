@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- Python `>= 3.14`
-- [`uv`](https://docs.astral.sh/uv/)
+- Python 3.14+
+- [uv](https://docs.astral.sh/uv/)
 - Playwright Chromium
 
 Install dependencies:
@@ -13,84 +13,69 @@ uv sync
 uv run playwright install chromium
 ```
 
-The crawler always opens a visible browser. Complete the NTHU login in the
-browser and press Enter in the terminal when prompted.
+## CLI usage
 
-## Usage
-
-Run a crawl:
+### Crawl book IDs
 
 ```bash
 uv run nthu-library-search-engine crawl
 ```
 
-Search specific keywords by repeating `--keyword`:
+Add search keywords with repeated `--keyword` options:
 
 ```bash
 uv run nthu-library-search-engine crawl \
-  --keyword "圖書館" \
-  --keyword "資訊工程"
+  --keyword "library" \
+  --keyword "computer science" \
+  --keyword "math"
 ```
 
-The crawler visits every available result page for each keyword and writes
-unique book IDs to `data/book_ids.txt`.
-Timeout operations are retried up to five total attempts.
-
-Common options:
+By default, IDs are written to `data/book_ids.txt`. Use either an output file
+or a SQLite database:
 
 ```bash
-uv run nthu-library-search-engine crawl \
-  --output data/my_book_ids.txt \
-  --log-level INFO
+uv run nthu-library-search-engine crawl --output data/book_ids.txt
+uv run nthu-library-search-engine crawl --database data/library.db
 ```
 
-Write temporary book records to SQLite instead:
+The crawler opens a visible browser. Complete the library login if prompted.
 
-```bash
-uv run nthu-library-search-engine crawl \
-  --database data/library.db
-```
+### Fetch book details
 
-Use either `--output` or `--database`, not both.
-
-Fetch details for all temporary records in an existing SQLite database:
+Fetch details for temporary records in a SQLite database:
 
 ```bash
 uv run nthu-library-search-engine update-details \
   --database data/library.db
 ```
 
-Use `--help` for all options:
+### Search the database
+
+Search uses the inverted index, TF-IDF, and cosine similarity ranking:
 
 ```bash
-uv run nthu-library-search-engine crawl --help
+uv run nthu-library-search-engine search \
+  --database data/library.db \
+  --limit 10 \
+  "library"
 ```
 
-## Chinese Tokenizer Vocabulary
+The search command uses `data/tokenizer/cassotis_tc.txt` by default. Override
+the vocabulary file with `--tokenizer-vocabulary`.
 
-Use the Traditional Chinese vocabulary from
-[Cassotis Lexicon](https://github.com/shenmin/cassotis-lexicon):
+### Prepare tokenizer vocabulary
 
 ```bash
 uv run nthu-library-search-engine download-tokenizer-vocabulary
 ```
 
-This command downloads the TSV dictionary, removes duplicates, sorts the
-entries, and generates `data/tokenizer/cassotis_tc.txt`. Use `--download-path`
-and `--output` to override the source and output paths.
+Use `--source-url`, `--download-path`, and `--output` to override the defaults.
 
-Cassotis Lexicon is licensed under **CC BY-SA 4.0**. Preserve the attribution
-and share-alike requirements when distributing the generated vocabulary.
-Load it at runtime as follows:
+## Help
 
-```python
-from search.tokenizer.map_loader import MapLoader
-from search.tokenizer.tokenizer import Tokenizer
+Show all commands and options:
 
-vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
-tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
-tokens = tokenizer.tokenize("清華大學圖書館")
+```bash
+uv run nthu-library-search-engine --help
+uv run nthu-library-search-engine search --help
 ```
-
-The vocabulary only changes the input data; it does not change the existing
-longest-match tokenization algorithm.
