@@ -36,20 +36,11 @@ def search_books(keyword: str):
     for source_id in source_ids:
         books.append(BookRepository.find_by_source_id(source_id))
     """
-    d = {"source_id": "source_id1",
-         "title": "title1",
-         "cover": "cover1",
-         "publish_year": "1",
-         "summary": "summary1",
-         "language": "language1",
-         "isbn": "isbn1",
-         "publisher": "publisher1",
-         "authors": ("author1", "author2"),
-         "subjects": ("subject1", "subject2")}
-    book = Book(**d)
-    books = [book] * 10
 
-    books = [dataclasses.asdict(book) for book in books]
+    source_ids = ["alma990002041110206774", "alma990002660250206774", "alma990002087310206774"]
+    conn = DatabaseConnection("data/library.db")
+    bp = BookRepository(conn)
+    books = [bp.find_book_by_source_id(source_id) for source_id in source_ids]
     return books
 
 @app.get("/api/book", response_model= DetailedBookResponse)

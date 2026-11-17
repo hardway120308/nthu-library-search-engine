@@ -2,31 +2,44 @@
 
 
 # TODO: from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+
+class PublisherResponse(BaseModel):
+    model_config = ConfigDict(from_attributes= True)
+
+    name: str
+
+class AuthorResponse(BaseModel):
+    model_config = ConfigDict(from_attributes= True)
+
+    name: str
+
+class SubjectResponse(BaseModel):
+    model_config = ConfigDict(from_attributes= True)
+
+    name: str
 
 class DetailedBookResponse(BaseModel):
-    # TODO: 繼承 pydantic BaseModel。
-    # TODO: 定義書目與館藏 response 欄位。
+    model_config = ConfigDict(from_attributes= True)
 
     source_id: str
     title: str
-    cover: str
+    cover: str | None = None
     publish_year: int
-    summary: str
+    summary: str | None = None
     language: str
     isbn: str
-    publisher: str
-    authors: list[str]
-    subjects: list[str]
+    publisher: PublisherResponse
+    authors: list[AuthorResponse]
+    subjects: list[SubjectResponse]
 
 class ShortBookResponse(BaseModel):
-    # TODO: 繼承 pydantic BaseModel。
-    # TODO: 定義 items、page、limit 與 total 欄位。
+    model_config = ConfigDict(from_attributes= True)
 
     source_id: str
     title: str
-    authors: list[str]
+    authors: list[AuthorResponse]
 
 class StatisticsResponse:
     # TODO: 繼承 pydantic BaseModel。
