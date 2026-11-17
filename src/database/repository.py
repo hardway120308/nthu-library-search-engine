@@ -288,13 +288,9 @@ class BookRepository:
                         language=row["language"],
                         isbn=row["isbn"],
                         publisher=row["publisher"] or "unknown",
-                        authors=tuple(
-                            name for name in author_names if name
-                        )
+                        authors=tuple(name for name in author_names if name)
                         or ("unknown",),
-                        subjects=tuple(
-                            name for name in subject_names if name
-                        )
+                        subjects=tuple(name for name in subject_names if name)
                         or ("unknown",),
                     )
                 )

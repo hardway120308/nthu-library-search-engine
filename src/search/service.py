@@ -70,7 +70,5 @@ class BookSearchService:
         """
         return [
             SearchResult(book=self.books[document_index], score=score)
-            for document_index, score in self.search_engine.search(
-                query, limit=limit
-            )
+            for document_index, score in self.search_engine.search(query, limit=limit)
         ]
