@@ -1,17 +1,15 @@
 """FastAPI route template."""
 
 
+import dataclasses
+
 from fastapi import FastAPI
 
-from database.connection import DatabaseConnection
-from database.repository import Book, BookRepository
-from search.inverted_index import inverted_index
-from search.tokenizer.tokenizer import Tokenizer
-
-import dataclasses
 # TODO: from fastapi import APIRouter, Depends, Query
 # TODO: from search.service import BookSearchService
-# TODO: from api.schemas import BookSearchResponse, BookResponse, StatisticsResponse
+from api.schemas import DetailedBookResponse
+from database.connection import DatabaseConnection
+from database.repository import Book, BookRepository
 
 app = FastAPI()
 
@@ -54,28 +52,13 @@ def search_books(keyword: str):
     books = [dataclasses.asdict(book) for book in books]
     return books
 
-@app.get("/api/book")
+@app.get("/api/book", response_model= DetailedBookResponse)
 def get_book(source_id):
     # TODO: 依 source_id 取得單筆書目。
     # TODO: 找不到資料時回傳適當的 HTTP error。
 
-    d = {"source_id": "source_id1",
-         "title": "title1",
-         "cover": "cover1",
-         "publish_year": "1",
-         "summary": "summary1",
-         "language": "language1",
-         "isbn": "isbn1",
-         "publisher": "publisher1",
-         "authors": ("author1", "author2"),
-         "subjects": ("subject1", "subject2")}
-    book = Book(**d)
-
-    with DatabaseConnection() as conn:
-        conn.initialize_schema()
-
+    conn = DatabaseConnection("data/library.db")
     bp = BookRepository(conn)
-    bp.upsert_book(book)
     book = bp.find_book_by_source_id(source_id= source_id)
 
     return book

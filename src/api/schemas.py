@@ -5,18 +5,28 @@
 from pydantic import BaseModel, Field
 
 
-class BookResponse(BaseModel):
+class DetailedBookResponse(BaseModel):
     # TODO: 繼承 pydantic BaseModel。
     # TODO: 定義書目與館藏 response 欄位。
 
+    source_id: str
+    title: str
+    cover: str
+    publish_year: int
+    summary: str
+    language: str
+    isbn: str
+    publisher: str
+    authors: list[str]
+    subjects: list[str]
 
-class BookSearchResponse:
+class ShortBookResponse(BaseModel):
     # TODO: 繼承 pydantic BaseModel。
     # TODO: 定義 items、page、limit 與 total 欄位。
 
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError
-
+    source_id: str
+    title: str
+    authors: list[str]
 
 class StatisticsResponse:
     # TODO: 繼承 pydantic BaseModel。

@@ -5,7 +5,7 @@ import os
 
 import dotenv
 import uvicorn
-from fastapi import FastAPI, APIRouter
+from fastapi import APIRouter, FastAPI
 
 # TODO: from database.connection import DatabaseConnection
 # TODO: from database.repository import BookRepository
