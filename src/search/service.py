@@ -26,6 +26,15 @@ class BookSearchService:
     ) -> None:
         self.repository = repository
         self.tokenizer = tokenizer
+        self.books: list[Book] = []
+        self.search_engine: SearchEngine
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Reload books from the database and rebuild the in-memory index."""
+        self.books = self.repository.find_all_books()
+        documents = [self._document(book) for book in self.books]
+        self.search_engine = SearchEngine(documents, tokenizer=self.tokenizer)
 
     @staticmethod
     def _document(book: Book) -> str:
@@ -59,11 +68,9 @@ class BookSearchService:
         @param limit: The maximum number of results to return.
         @return: A list of search results.
         """
-        books = self.repository.find_all_books()
-        documents = [self._document(book) for book in books]
-        engine = SearchEngine(documents, tokenizer=self.tokenizer)
-
         return [
-            SearchResult(book=books[document_index], score=score)
-            for document_index, score in engine.search(query, limit=limit)
+            SearchResult(book=self.books[document_index], score=score)
+            for document_index, score in self.search_engine.search(
+                query, limit=limit
+            )
         ]

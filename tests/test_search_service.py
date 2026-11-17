@@ -7,13 +7,23 @@ from search.service import BookSearchService
 from search.tokenizer import Tokenizer
 
 
+class CountingBookRepository(BookRepository):
+    def __init__(self, database: DatabaseConnection) -> None:
+        super().__init__(database)
+        self.find_all_books_calls = 0
+
+    def find_all_books(self) -> list[Book]:
+        self.find_all_books_calls += 1
+        return super().find_all_books()
+
+
 def test_book_search_service_searches_database_books_and_returns_scores(
     tmp_path: Path,
 ) -> None:
     with DatabaseConnection(tmp_path / "library.db") as database:
         database.initialize_schema()
 
-    repository = BookRepository(database)
+    repository = CountingBookRepository(database)
     repository.upsert(
         Book(
             source_id="book-1",
@@ -65,3 +75,10 @@ def test_book_search_service_searches_database_books_and_returns_scores(
     assert len(results) == 1
     assert results[0].book.source_id == "book-1"
     assert results[0].score > 0
+    assert repository.find_all_books_calls == 1
+
+    service.search("python")
+    assert repository.find_all_books_calls == 1
+
+    service.refresh()
+    assert repository.find_all_books_calls == 2
