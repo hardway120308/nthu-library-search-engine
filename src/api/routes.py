@@ -1,31 +1,41 @@
 """FastAPI route template."""
 
 
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, HTTPException
 
 # TODO: from fastapi import APIRouter, Depends, Query
 # TODO: from search.service import BookSearchService
-from api.schemas import DetailedBookResponse
+from api.schemas import DetailedBookResponse, ShortBookResponse
 from database.connection import DatabaseConnection
-from database.repository import Book, BookRepository
+from database.repository import BookRepository
 
-app = FastAPI()
 
 def create_router():
     # TODO: 建立 APIRouter。
     # TODO: 註冊 health、book detail、statistics 與 search routes。
-    raise NotImplementedError
+    api_router = APIRouter()
+    api_router.add_api_route(
+            path= "/api/search",
+            endpoint= search_books,
+            methods= ["GET"],
+            response_model= list[ShortBookResponse]
+            )
 
+    api_router.add_api_route(
+            path= "/api/book",
+            endpoint= get_book,
+            methods= ["GET"],
+            response_model= DetailedBookResponse
+            )
+
+    return api_router
 
 def get_search_service():
     # TODO: 建立或取得 BookSearchService dependency。
     raise NotImplementedError
 
 
-@app.get("/api/search")
 def search_books(keyword: str):
-    # TODO: 讀取 query、author、isbn、subject、page 與 limit。
-    # TODO: 呼叫 BookSearchService 並回傳 BookSearchResponse。
 
     """
     tokens = Tokenizer.tokenize(keyword, {}, 1)
@@ -41,10 +51,7 @@ def search_books(keyword: str):
     books = [bp.find_book_by_source_id(source_id) for source_id in source_ids]
     return books
 
-@app.get("/api/book", response_model= DetailedBookResponse)
 def get_book(source_id):
-    # TODO: 依 source_id 取得單筆書目。
-    # TODO: 找不到資料時回傳適當的 HTTP error。
 
     conn = DatabaseConnection("data/library.db")
     bp = BookRepository(conn)
