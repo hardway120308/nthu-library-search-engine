@@ -21,7 +21,7 @@ class SearchEngine:
         self.documents = list(documents)
         # TODO: Consider set path by environment variable or config file via dotenv
         self.tokenizer = tokenizer or self._default_tokenizer(
-            "data/tokenizer/cassotic_tc.txt"
+            "data/tokenizer/cassotis_tc.txt"
         )
         self.tokenized_documents = [
             self.tokenizer.tokenize(document) for document in self.documents
