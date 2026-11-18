@@ -1,0 +1,258 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>無標題文件</title>
+<script>
+var steplist=[];
+var stepnow;
+var playbacking;
+var audioBg= new Audio('mbg.mp3');  //宣告音效
+var audio1= new Audio('m1.mp3');  //宣告音效
+var audio2= new Audio('m2.mp3');  //宣告音效
+var audio3= new Audio('m3.mp3');  //宣告音效
+var clock1;
+var brickcolor=["rgb(255, 255, 255)","rgb(0, 0, 255)","rgb(0, 255, 0)","rgb(255, 0, 0)","rgb(255, 0, 255)","rgb(255, 255, 0)"];  //地雷數字顏色定義，依序為0 1 2 3 4 ....顆地雷要顯示的顏色
+document.addEventListener('contextmenu', function(e) {  //取消瀏覽器預設右鍵選單，因為要用右鍵來豎立紅旗
+    e.preventDefault();
+});
+
+//第一題，產生12*12地磚
+window.onload = function(){
+	for(var i=0;i<144;i++ ){
+		var input = document.createElement("input");
+		input.type = "button"; //宣告成按鈕
+		input.id= "button";//同名宣告，以便後續可以用button[i]去存取
+		input.style.width="50px";
+		input.style.height="50px";
+		input.style.fontSize="32px";
+		input.style.fontWeight="bold";  
+		input.value=" ";  //要有一個空格，不然格子會歪掉
+		input.tag="";   //放炸彈用，空表示沒炸彈
+		input.style.border="0px";  //無框按鈕
+		input.style.backgroundSize ="100%"; //底圖(炸彈或紅旗)縮放與按鈕同大小
+		
+		if ((i + Math.floor(i / 12)) % 2 == 0){
+			input.style.backgroundColor = 
+			"rgb(162, 209, 73)";
+		}
+		else{
+			input.style.backgroundColor = 
+			"rgb(191, 225, 125)";
+		}
+		
+		input.onclick = button_click(i);
+		input.onmousedown = button_mousedown; //右鍵
+		document.getElementById("form1").appendChild(input);
+		if (i <= 11 || i >= 132 || i % 12 == 11 ||
+		 i % 12 == 0)
+		 	input.style.display = "none";
+
+		if (i % 12 == 11){
+			document.getElementById("form1")
+			.appendChild(document.createElement("br"));
+		}
+
+
+	}
+/*
+	button[77].tag="1";  //測試地雷1
+	button[77].style.backgroundColor="#FF0000";  
+	button[101].tag="1";  //測試地雷2
+	button[101].style.backgroundColor="#FF0000"; 
+	button[87].tag="1";  //測試地雷3
+	button[87].style.backgroundColor="#FF0000";  
+*/
+
+	n = 0;
+	do{
+		x = Math.floor(Math.random() * 144);
+		if (button[x].tag == '' && button[x].style
+		.display != "none"){
+			button[x].tag = '1';
+			n++;
+			button[x].value = n;
+			//button[x].style.backgroundColor = "#FF0000";
+		}
+	}while (n < 10);
+	info.innerText = 0;
+}
+//第二題，採到地雷顯示boom，非地雷顯示周遭地雷數
+function button_click(index) {
+	return function () {
+		
+		if (button[index].style.backgroundImage ==
+		'url("red.png")')
+			return ;  //第四題，紅旗不能翻開，除非先解除
+	
+		if (button[index].tag == '1'){
+			alert("boom!");
+			button[index].style.backgroundImage = 
+			'url("bomb.png")';
+		}
+		
+		else{
+			adjust = -13;
+			b = 0;
+			for (i = 0; i < 9; i++){
+				if (button[index + adjust].tag == '1')
+					b++;
+					
+				if (i % 3 == 2)
+					adjust += 10;
+					
+				else
+					adjust += 1;
+			}
+			
+			if (b > 0){
+				button[index].value = b;
+			}
+			
+			if ((index + Math.floor(index / 12)) % 2 == 0){
+				button[index].style.backgroundColor =
+				"rgb(215, 184, 153)";
+			}
+			
+			else{
+				button[index].style.backgroundColor = 
+				"rgb(229, 194, 159)";
+			}
+			
+			if (button[index].style.boxshadow != 
+			"inset 1px 1px 1px rgba(20%, 20%, 40%, 0.5)"){
+				info.innerText = parseInt(
+				info.innerText) + 1;
+				if (parseInt(info.innerText) == 90){
+					info.innerText = "完成";
+				
+
+				
+				}
+			}
+			
+			button[index].style.color = brickcolor[b];
+			// 地雷數不同，顏色不同
+			button[index].style.boxshadow = 
+			"inset 1px 1px 1px rgba(20%, 20%, 40%, 0.5)";
+			// 下陷效果
+			
+
+		if (!playbacking)
+			steplist.push(index);
+		
+		}
+		//info.innerText=index;
+	}//end return function
+} //end click
+//第三題，按右鍵豎立/取消地雷紅旗，紅旗的設置在標示不確定的方塊，避免錯按
+function button_mousedown(e) {
+	if (e.button == 2){ //滑鼠右鍵2, 左鍵0, 中鍵1
+		if (this.style.backgroundImage == 'url("red.png")'){
+			this.style.backgroundImage = '';
+		}
+		else
+			this.style.backgroundImage = 'url("red.png")'
+	}
+
+
+}
+//第五題，修改第一題，處理邊界問題
+
+
+//22-2-3playback
+function playback() {  
+	for(var i=0;i<144;i++ ){  //先蓋上所有磚塊
+		button[i].value=" ";
+		button[i].style.boxShadow="";
+		if ((i+Math.floor(i /12))%2==0 )  //馬賽克磚
+			button[i].style.backgroundColor="rgb(162, 209, 73)";
+		else
+			button[i].style.backgroundColor="rgb(191, 225, 125)";
+	}
+	info.innerText=	0;  //重設參數，開始回放
+	stepnow=0;  //紀錄電腦回放步數
+	playbacking=true;
+	clock1 = setInterval(function(){clock1_tick()},500); //開啟時鐘每0.5秒走一步
+}
+function clock1_tick() {
+	if (stepnow < steplist.length){
+		button[steplist[stepnow]].click();
+		stepnow++
+	}
+	else{
+		playbacking = false;
+		clearInterval(clock1);
+	}
+}
+
+//22-2-4 DFS解自動擴散
+function DFS(index)  {
+	if (button[index].style.display!="none" && button[index].style.boxShadow=="") {
+		b=0;
+		if (button[index-13].tag=="1")
+			b++;
+		if (button[index-12].tag=="1")
+			b++;
+		if (button[index-11].tag=="1")
+			b++;
+		if (button[index-1].tag=="1")
+			b++;
+		if (button[index+13].tag=="1")
+			b++;
+		if (button[index+12].tag=="1")
+			b++;
+		if (button[index+11].tag=="1")
+			b++;
+		if (button[index+1].tag=="1")
+			b++;
+		if (b>0) {
+		button[index].value=b;
+		audio2.play();
+		} else audio1.play();
+		if ((index+Math.floor(index /12))%2==0 )
+			button[index].style.backgroundColor="rgb(215, 184, 153)";
+		else
+			button[index].style.backgroundColor="rgb(229, 194, 159)";
+		button[index].style.color=brickcolor[b];//依據炸彈數配不同顏色[宣告在最前面]
+		button[index].style.boxShadow="inset 1px 1px 1px rgba(20%,20%,40%,0.5)";//下陷效果		//第二題，走90步顯示完成
+		info.innerText=		info.innerText-(-1);
+		if (parseInt(info.innerText)==90)
+			info.innerText="完成";			
+		if (b==0) {  //若採到0的位置則向外擴散，直到非0
+			DFS(index-13);
+			DFS(index-12);
+			DFS(index-11);
+			DFS(index-1);
+			DFS(index+1);
+			DFS(index+11);
+			DFS(index+12);
+			DFS(index+13);
+
+
+			}//end b==0	
+	}//end of display=none
+}//end of function
+
+</script>
+</head>
+<body>
+<table border="0" cellspacing="0" cellpadding="0">
+  <tr>
+    <td bgcolor="#44551f"><span style="font-size:60px; color:#ffffff">踩地雷<img src="p1.jpg" width="107" height="107" align="absmiddle" /> <img src="p2.jpg" width="107" height="107" align="absmiddle" /><img src="p3.png" width="44" height="45" /></span> <img src="p4.png" width="35" height="33" align="bottom" onclick="music();" /></td>
+  </tr>
+  <tr>
+    <td><div id="form1"></div></td>
+  </tr>
+</table>
+<p>
+  <label id="info">aaa</label>
+  
+</p>
+<p>&nbsp;</p>
+
+</body>
+</html>
+
+
+
