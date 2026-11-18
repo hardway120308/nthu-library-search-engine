@@ -79,3 +79,21 @@ Show all commands and options:
 uv run nthu-library-search-engine --help
 uv run nthu-library-search-engine search --help
 ```
+
+## Set Environment Variable
+
+First, create a `.env` file in the project root directory
+
+In Development
+```
+HOST=127.0.0.1
+PORT=8000
+RELOAD=True
+```
+
+In production
+```
+HOST=0.0.0.0
+PORT=8000
+RELOAD=False
+```
