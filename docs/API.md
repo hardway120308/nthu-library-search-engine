@@ -6,22 +6,24 @@
 
 Return all the book that satisfies one of the token in the keyword user enter
 in the order of the relevance of the books with the keyword. 
-Books that are more related to the keyword appears in the response earlier
+
+Books that are more related to the keyword appears in the response earlier.
+
 For each book, only returns the source id, title and the authors of the book
 
-endpoint: GET /api/search
+**endpoint**: GET /api/search
 
-parameters:
+**parameters**:
 | parameter name | type | location | required |
-|:---|:---:|:---:|---:|
+|:---|:---:|:---:|:---:|
 | keyword | string | query | yes |
 
-example request:
+**example request**:
 ```
 curl http://127.0.0.1:8000/api/search?keyword=CSS
 ```
 
-success response:
+**success response**:
 ```
 [
     {
@@ -52,6 +54,25 @@ when no book is matched:
 []
 ```
 
+### Single Book API
+
+Return the book according to the given source id.
+Information returned includes: source id, title, cover, publish year, summary, language, ISBN, publisher, author,
+            and subject.
+
+endpoint: GET /api/book
+
+parameters:
+| parameter name | type | location | required |
+|:---|:---:|:---:|:---:|
+| source_id | string | query | yes |
+
+example request:
+```
+curl http://127.0.0.1:8000/api/book?source_id=alma990002041110206774
+```
+
+success response:
 ```
 {
     "source_id":"alma990002041110206774",
@@ -80,3 +101,13 @@ when no book is matched:
     ]
 }
 ```
+
+error response:
+error code: 404
+```
+{
+    "detail":"book not found"
+}
+```
+
+
