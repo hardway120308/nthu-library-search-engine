@@ -52,7 +52,8 @@ async def crawl_book_ids(
                 await fetcher.visit()
             else:
                 await fetcher.visit(keyword)
-            for page_number in range(1, 41):
+            page_number = 1
+            while True:
                 results = await fetcher.get_results()
                 if not results:
                     Logger.info(
@@ -71,6 +72,7 @@ async def crawl_book_ids(
                     len(results),
                     len(unique_book_ids),
                 )
+                page_number += 1
 
                 if not await fetcher.next_page():
                     Logger.info(
