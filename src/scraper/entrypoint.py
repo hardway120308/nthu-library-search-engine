@@ -6,6 +6,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
 from database.connection import DatabaseConnection
 from database.repository import BookRepository
 
@@ -110,10 +113,18 @@ async def update_book_details(
     updated = 0
     try:
         for source_id in source_ids:
-            fetcher = BookDetailFetcher(client, source_id)
-            await fetcher.visit()
-            details = await fetcher.get_details()
-            book = parse_book_details(source_id, details)
+            try:
+                fetcher = BookDetailFetcher(client, source_id)
+                await fetcher.visit()
+                details = await fetcher.get_details()
+                if not details:
+                    Logger.warning("Skipping book %s: detail page returned no data.", source_id)
+                    continue
+                book = parse_book_details(source_id, details)
+            except (PlaywrightError, PlaywrightTimeoutError, TimeoutError, ValueError) as error:
+                Logger.warning("Skipping book %s: unable to fetch details (%s)", source_id, error)
+                continue
+
             book_synchronizer.sync(book)
             updated += 1
             Logger.info("Updated book details for %s.", source_id)

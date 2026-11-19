@@ -70,6 +70,23 @@ class DetailFetcher:
         }
 
 
+class SkippingDetailFetcher:
+    def __init__(self, client: FakeClient, book_id: str) -> None:
+        self.book_id = book_id
+
+    async def visit(self) -> None:
+        if self.book_id == "book-1":
+            raise TimeoutError("detail page unavailable")
+
+    async def get_details(self) -> dict[str, str]:
+        return {
+            "Title": f"Title {self.book_id}",
+            "Author": "Author",
+            "Publisher": "Publisher",
+            "ISBN": "978-986-123-456-7",
+        }
+
+
 @pytest.mark.asyncio
 async def test_crawl_book_ids_creates_client_crawls_and_closes(
     tmp_path: Path,
@@ -253,6 +270,25 @@ async def test_update_book_details_updates_temporary_records(
             ("book-1",),
         ).fetchone()
     assert row == ("Title book-1", "9789861234567")
+
+
+@pytest.mark.asyncio
+async def test_update_book_details_skips_failed_book_and_continues(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_path = tmp_path / "books.db"
+    SQLiteSynchronizer(database_path).sync(["book-1", "book-2"])
+    client = FakeClient()
+    monkeypatch.setattr(entrypoint, "BookDetailFetcher", SkippingDetailFetcher)
+
+    updated = await entrypoint.update_book_details(
+        database_path,
+        client_factory=lambda: client,
+    )
+
+    assert updated == 1
+    assert client.closed
 
 
 def test_cli_parser_accepts_update_details_command() -> None:
