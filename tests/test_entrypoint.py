@@ -66,7 +66,7 @@ class DetailFetcher:
             "Title": f"Title {self.book_id}",
             "Author": "Author",
             "Publisher": "Publisher",
-            "ISBN": f"isbn-{self.book_id}",
+            "ISBN": "978-986-123-456-7",
         }
 
 
@@ -252,7 +252,7 @@ async def test_update_book_details_updates_temporary_records(
             "SELECT title, isbn FROM books WHERE source_id = ?",
             ("book-1",),
         ).fetchone()
-    assert row == ("Title book-1", "isbn-book-1")
+    assert row == ("Title book-1", "9789861234567")
 
 
 def test_cli_parser_accepts_update_details_command() -> None:

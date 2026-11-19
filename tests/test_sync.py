@@ -73,14 +73,17 @@ def test_sqlite_book_synchronizer_updates_book_details(tmp_path: Path) -> None:
     SQLiteSynchronizer(database_path).sync(["book-1"])
 
     SQLiteBookSynchronizer(database_path).sync(
-        Book.from_details(
-            "book-1",
-            {
-                "Title": "Updated title",
-                "Author": "Author",
-                "Publisher": "Publisher",
-                "ISBN": "isbn-1",
-            },
+        Book(
+            source_id="book-1",
+            title="Updated title",
+            cover=None,
+            publish_year=2026,
+            summary="",
+            language="unknown",
+            isbn="isbn-1",
+            publisher="Publisher",
+            authors=("Author",),
+            subjects=("unknown",),
         )
     )
 

@@ -7,11 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from database.connection import DatabaseConnection
-from database.models import Book
 from database.repository import BookRepository
 
 from .client import WebClient
 from .fetcher import BookDetailFetcher, SearchListFetcher
+from .parser import parse_book_details
 from .sync import CrawlSynchronizer, SQLiteBookSynchronizer, TextFileSynchronizer
 
 Logger = logging.getLogger(__name__)
@@ -113,7 +113,7 @@ async def update_book_details(
             fetcher = BookDetailFetcher(client, source_id)
             await fetcher.visit()
             details = await fetcher.get_details()
-            book = Book.from_details(source_id, details)
+            book = parse_book_details(source_id, details)
             book_synchronizer.sync(book)
             updated += 1
             Logger.info("Updated book details for %s.", source_id)
