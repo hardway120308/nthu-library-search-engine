@@ -21,7 +21,10 @@ class FakeClient(WebClient):
 
 
 class FakeFetcher:
-    pages: ClassVar[list[list[str]]] = [["book-1", "book-2"], ["book-2", "book-3"]]
+    pages: ClassVar[list[list[str]]] = [
+        ["alma1", "alma2"],
+        ["alma2", "alma3"],
+    ]
 
     def __init__(self, client: FakeClient) -> None:
         self.client = client
@@ -75,7 +78,7 @@ class SkippingDetailFetcher:
         self.book_id = book_id
 
     async def visit(self) -> None:
-        if self.book_id == "book-1":
+        if self.book_id == "alma1":
             raise TimeoutError("detail page unavailable")
 
     async def get_details(self) -> dict[str, str]:
@@ -103,7 +106,7 @@ async def test_crawl_book_ids_creates_client_crawls_and_closes(
     assert result.pages_crawled == 2
     assert result.book_ids_found == 3
     assert client.closed
-    assert (tmp_path / "book_ids.txt").read_text() == "book-1\nbook-2\nbook-3\n"
+    assert (tmp_path / "book_ids.txt").read_text() == "alma1\nalma2\nalma3\n"
 
 
 @pytest.mark.asyncio
@@ -113,7 +116,7 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 ) -> None:
     client = FakeClient()
     monkeypatch.setattr(entrypoint, "SearchListFetcher", FakeFetcher)
-    FakeFetcher.pages = [["book-1"], []]
+    FakeFetcher.pages = [["alma1"], []]
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
@@ -122,7 +125,7 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 
     assert result.pages_crawled == 1
     assert result.book_ids_found == 1
-    FakeFetcher.pages = [["book-1", "book-2"], ["book-2", "book-3"]]
+    FakeFetcher.pages = [["alma1", "alma2"], ["alma2", "alma3"]]
 
 
 @pytest.mark.asyncio
@@ -252,7 +255,7 @@ async def test_update_book_details_updates_temporary_records(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     database_path = tmp_path / "books.db"
-    SQLiteSynchronizer(database_path).sync(["book-1"])
+    SQLiteSynchronizer(database_path).sync(["alma1"])
     client = FakeClient()
     monkeypatch.setattr(entrypoint, "BookDetailFetcher", DetailFetcher)
 
@@ -267,9 +270,9 @@ async def test_update_book_details_updates_temporary_records(
         assert database.raw_conn is not None
         row = database.raw_conn.execute(
             "SELECT title, isbn FROM books WHERE source_id = ?",
-            ("book-1",),
+            ("alma1",),
         ).fetchone()
-    assert row == ("Title book-1", "9789861234567")
+    assert row == ("Title alma1", "9789861234567")
 
 
 @pytest.mark.asyncio
@@ -278,7 +281,7 @@ async def test_update_book_details_skips_failed_book_and_continues(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     database_path = tmp_path / "books.db"
-    SQLiteSynchronizer(database_path).sync(["book-1", "book-2"])
+    SQLiteSynchronizer(database_path).sync(["alma1", "alma2"])
     client = FakeClient()
     monkeypatch.setattr(entrypoint, "BookDetailFetcher", SkippingDetailFetcher)
 

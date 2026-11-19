@@ -277,7 +277,9 @@ class SearchListFetcher(Fetcher):
                 if href and "docid" in href:
                     match = re.search(r"docid=([^&]+)", href)
                     if match:
-                        results.append(match.group(1))
+                        source_id = match.group(1)
+                        if "alma" in source_id.strip().casefold():
+                            results.append(source_id)
                     else:
                         Logger.error(f"Could not find docid in href: {href}")
                         raise ValueError(f"Could not find docid in href: {href}")
