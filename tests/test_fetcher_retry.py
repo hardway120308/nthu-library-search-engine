@@ -31,6 +31,27 @@ class FakeClient:
         self.page = FakePage()
 
 
+class ClickFailLocator:
+    @property
+    def first(self) -> ClickFailLocator:
+        return self
+
+    async def click(self) -> None:
+        raise PlaywrightTimeoutError("next page is unavailable")
+
+
+class ClickFailPage(FakePage):
+    def locator(self, selector: str) -> ClickFailLocator:
+        assert selector == "div.counter-next > a"
+        return ClickFailLocator()
+
+
+class ClickFailClient(FakeClient):
+    def __init__(self) -> None:
+        super().__init__()
+        self.page = ClickFailPage()
+
+
 def test_search_url_contains_encoded_keyword() -> None:
     url = SearchListFetcher.build_url("機器學習 & AI")
 
@@ -125,3 +146,11 @@ async def test_retry_does_not_catch_unrelated_errors() -> None:
         await fetcher.run(operation)
 
     assert client.page.reload_count == 0
+
+
+@pytest.mark.asyncio
+async def test_next_page_returns_false_when_button_cannot_be_clicked() -> None:
+    client = cast(WebClient, ClickFailClient())
+    fetcher = SearchListFetcher(client)
+
+    assert await fetcher.next_page() is False
