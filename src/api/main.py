@@ -1,6 +1,5 @@
 """FastAPI application entry point template."""
 
-
 import os
 
 import dotenv
@@ -24,15 +23,18 @@ def create_app():
 
     return app
 
+
 def run_server(host: str, port: int, reload: bool):
-    uvicorn.run("main:create_app", factory= True, host= host, port= port, reload= reload)
+    uvicorn.run("main:create_app", factory=True, host=host, port=port, reload=reload)
+
 
 def main():
     dotenv.load_dotenv(".env")
     host = os.getenv("HOST")
     port = int(os.getenv("PORT"))
-    reload = (os.getenv("RELOAD") == "True")
+    reload = os.getenv("RELOAD") == "True"
     run_server(host, port, reload)
+
 
 if __name__ == "__main__":
     main()
