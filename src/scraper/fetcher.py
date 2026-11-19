@@ -27,7 +27,7 @@ class Fetcher:
         self,
         client: WebClient,
         *,
-        max_retries: int = 4,
+        max_retries: int = 3,
         retry_delay: float = 0.5,
         backoff_factor: float = 2.0,
     ) -> None:
@@ -70,16 +70,6 @@ class Fetcher:
                     self.max_retries + 1,
                     delay,
                 )
-                if attempt + 1 == self.max_retries:
-                    Logger.warning(
-                        "Final retry for '%s' is ready. "
-                        "Check or log in through the open browser, then press Enter.",
-                        operation_name,
-                    )
-                    await asyncio.to_thread(
-                        input,
-                        "請檢查或登入已開啟的瀏覽器，完成後按 Enter 繼續最後一次重試...",
-                    )
 
                 if delay:
                     await asyncio.sleep(delay)
@@ -287,7 +277,9 @@ class SearchListFetcher(Fetcher):
                 if href and "docid" in href:
                     match = re.search(r"docid=([^&]+)", href)
                     if match:
-                        results.append(match.group(1))
+                        source_id = match.group(1)
+                        if "alma" in source_id.strip().casefold():
+                            results.append(source_id)
                     else:
                         Logger.error(f"Could not find docid in href: {href}")
                         raise ValueError(f"Could not find docid in href: {href}")
