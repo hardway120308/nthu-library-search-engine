@@ -1,0 +1,1000 @@
+uv run nthu-library-search-engine crawl \
+  --keyword "linear algebra" \
+  --keyword "abstract algebra" \
+  --keyword "group theory" \
+  --keyword "number theory" \
+  --keyword "combinatorics" \
+  --keyword "graph theory" \
+  --keyword "topology" \
+  --keyword "algebraic topology" \
+  --keyword "differential geometry" \
+  --keyword "algebraic geometry" \
+  --keyword "real analysis" \
+  --keyword "complex analysis" \
+  --keyword "functional analysis" \
+  --keyword "harmonic analysis" \
+  --keyword "measure theory" \
+  --keyword "probability theory" \
+  --keyword "mathematical statistics" \
+  --keyword "numerical analysis" \
+  --keyword "optimization" \
+  --keyword "convex optimization" \
+  --keyword "dynamical systems" \
+  --keyword "chaos theory" \
+  --keyword "game theory" \
+  --keyword "mathematical logic" \
+  --keyword "set theory" \
+  --keyword "category theory" \
+  --keyword "partial differential equations" \
+  --keyword "ordinary differential equations" \
+  --keyword "stochastic processes" \
+  --keyword "time series analysis" \
+  --keyword "mathematical modeling" \
+  --keyword "cryptography" \
+  --keyword "information theory" \
+  --keyword "coding theory" \
+  --keyword "discrete mathematics" \
+  --keyword "fractals" \
+  --keyword "knot theory" \
+  --keyword "mathematical physics" \
+  --keyword "statistics" \
+  --keyword "Bayesian statistics" \
+  --keyword "regression analysis" \
+  --keyword "experimental design" \
+  --keyword "causal inference" \
+  --keyword "multivariate analysis" \
+  --keyword "survey sampling" \
+  --keyword "data visualization" \
+  --keyword "physics" \
+  --keyword "classical mechanics" \
+  --keyword "quantum mechanics" \
+  --keyword "quantum field theory" \
+  --keyword "quantum information" \
+  --keyword "thermodynamics" \
+  --keyword "statistical mechanics" \
+  --keyword "electromagnetism" \
+  --keyword "optics" \
+  --keyword "photonics" \
+  --keyword "condensed matter physics" \
+  --keyword "solid state physics" \
+  --keyword "superconductivity" \
+  --keyword "particle physics" \
+  --keyword "nuclear physics" \
+  --keyword "plasma physics" \
+  --keyword "atomic physics" \
+  --keyword "astrophysics" \
+  --keyword "cosmology" \
+  --keyword "general relativity" \
+  --keyword "string theory" \
+  --keyword "quantum gravity" \
+  --keyword "fluid dynamics" \
+  --keyword "acoustics" \
+  --keyword "biophysics" \
+  --keyword "computational physics" \
+  --keyword "laser physics" \
+  --keyword "nonlinear dynamics" \
+  --keyword "soft matter physics" \
+  --keyword "spintronics" \
+  --keyword "gravitational waves" \
+  --keyword "dark matter" \
+  --keyword "nanophotonics" \
+  --keyword "semiconductor physics" \
+  --keyword "chemistry" \
+  --keyword "organic chemistry" \
+  --keyword "inorganic chemistry" \
+  --keyword "physical chemistry" \
+  --keyword "analytical chemistry" \
+  --keyword "biochemistry" \
+  --keyword "polymer chemistry" \
+  --keyword "electrochemistry" \
+  --keyword "catalysis" \
+  --keyword "spectroscopy" \
+  --keyword "mass spectrometry" \
+  --keyword "chromatography" \
+  --keyword "medicinal chemistry" \
+  --keyword "chemical biology" \
+  --keyword "supramolecular chemistry" \
+  --keyword "photochemistry" \
+  --keyword "green chemistry" \
+  --keyword "computational chemistry" \
+  --keyword "materials chemistry" \
+  --keyword "surface chemistry" \
+  --keyword "colloid science" \
+  --keyword "crystallography" \
+  --keyword "chemical synthesis" \
+  --keyword "natural products" \
+  --keyword "organometallic chemistry" \
+  --keyword "astrochemistry" \
+  --keyword "biology" \
+  --keyword "molecular biology" \
+  --keyword "cell biology" \
+  --keyword "genetics" \
+  --keyword "genomics" \
+  --keyword "epigenetics" \
+  --keyword "microbiology" \
+  --keyword "virology" \
+  --keyword "immunology" \
+  --keyword "ecology" \
+  --keyword "evolutionary biology" \
+  --keyword "zoology" \
+  --keyword "botany" \
+  --keyword "plant biology" \
+  --keyword "marine biology" \
+  --keyword "neuroscience" \
+  --keyword "physiology" \
+  --keyword "developmental biology" \
+  --keyword "structural biology" \
+  --keyword "bioinformatics" \
+  --keyword "systems biology" \
+  --keyword "synthetic biology" \
+  --keyword "proteomics" \
+  --keyword "metabolomics" \
+  --keyword "parasitology" \
+  --keyword "mycology" \
+  --keyword "entomology" \
+  --keyword "ornithology" \
+  --keyword "ethology" \
+  --keyword "conservation biology" \
+  --keyword "biodiversity" \
+  --keyword "taxonomy" \
+  --keyword "biogeography" \
+  --keyword "stem cells" \
+  --keyword "CRISPR" \
+  --keyword "microbiome" \
+  --keyword "geology" \
+  --keyword "geophysics" \
+  --keyword "geochemistry" \
+  --keyword "mineralogy" \
+  --keyword "seismology" \
+  --keyword "volcanology" \
+  --keyword "paleontology" \
+  --keyword "meteorology" \
+  --keyword "climatology" \
+  --keyword "climate change" \
+  --keyword "atmospheric science" \
+  --keyword "oceanography" \
+  --keyword "hydrology" \
+  --keyword "glaciology" \
+  --keyword "soil science" \
+  --keyword "geomorphology" \
+  --keyword "remote sensing" \
+  --keyword "geographic information systems" \
+  --keyword "cartography" \
+  --keyword "environmental science" \
+  --keyword "sustainability" \
+  --keyword "renewable energy" \
+  --keyword "carbon neutrality" \
+  --keyword "astronomy" \
+  --keyword "planetary science" \
+  --keyword "exoplanets" \
+  --keyword "stellar evolution" \
+  --keyword "galactic astronomy" \
+  --keyword "radio astronomy" \
+  --keyword "observational astronomy" \
+  --keyword "space exploration" \
+  --keyword "astrobiology" \
+  --keyword "rocketry" \
+  --keyword "spacecraft design" \
+  --keyword "solar system" \
+  --keyword "medicine" \
+  --keyword "anatomy" \
+  --keyword "pathology" \
+  --keyword "pharmacology" \
+  --keyword "toxicology" \
+  --keyword "epidemiology" \
+  --keyword "public health" \
+  --keyword "global health" \
+  --keyword "health policy" \
+  --keyword "bioethics" \
+  --keyword "cardiology" \
+  --keyword "oncology" \
+  --keyword "neurology" \
+  --keyword "psychiatry" \
+  --keyword "pediatrics" \
+  --keyword "geriatrics" \
+  --keyword "surgery" \
+  --keyword "anesthesiology" \
+  --keyword "radiology" \
+  --keyword "medical imaging" \
+  --keyword "dermatology" \
+  --keyword "ophthalmology" \
+  --keyword "orthopedics" \
+  --keyword "obstetrics" \
+  --keyword "gynecology" \
+  --keyword "endocrinology" \
+  --keyword "gastroenterology" \
+  --keyword "nephrology" \
+  --keyword "pulmonology" \
+  --keyword "hematology" \
+  --keyword "infectious diseases" \
+  --keyword "vaccinology" \
+  --keyword "emergency medicine" \
+  --keyword "nursing" \
+  --keyword "dentistry" \
+  --keyword "pharmacy" \
+  --keyword "nutrition" \
+  --keyword "physical therapy" \
+  --keyword "sports medicine" \
+  --keyword "sleep medicine" \
+  --keyword "precision medicine" \
+  --keyword "regenerative medicine" \
+  --keyword "mental health" \
+  --keyword "agriculture" \
+  --keyword "agronomy" \
+  --keyword "horticulture" \
+  --keyword "plant breeding" \
+  --keyword "animal science" \
+  --keyword "veterinary medicine" \
+  --keyword "aquaculture" \
+  --keyword "fisheries" \
+  --keyword "forestry" \
+  --keyword "food science" \
+  --keyword "food safety" \
+  --keyword "food chemistry" \
+  --keyword "fermentation" \
+  --keyword "agricultural economics" \
+  --keyword "pest management" \
+  --keyword "permaculture" \
+  --keyword "electrical engineering" \
+  --keyword "electronic circuits" \
+  --keyword "digital circuits" \
+  --keyword "signal processing" \
+  --keyword "image processing" \
+  --keyword "control systems" \
+  --keyword "power systems" \
+  --keyword "power electronics" \
+  --keyword "microelectronics" \
+  --keyword "VLSI design" \
+  --keyword "integrated circuits" \
+  --keyword "semiconductor devices" \
+  --keyword "telecommunications" \
+  --keyword "wireless communications" \
+  --keyword "antenna theory" \
+  --keyword "radar" \
+  --keyword "mechanical engineering" \
+  --keyword "machine design" \
+  --keyword "manufacturing" \
+  --keyword "mechatronics" \
+  --keyword "heat transfer" \
+  --keyword "aerospace engineering" \
+  --keyword "aerodynamics" \
+  --keyword "propulsion" \
+  --keyword "civil engineering" \
+  --keyword "structural engineering" \
+  --keyword "geotechnical engineering" \
+  --keyword "transportation engineering" \
+  --keyword "earthquake engineering" \
+  --keyword "hydraulic engineering" \
+  --keyword "construction management" \
+  --keyword "materials science" \
+  --keyword "nanotechnology" \
+  --keyword "biomaterials" \
+  --keyword "metallurgy" \
+  --keyword "composite materials" \
+  --keyword "industrial engineering" \
+  --keyword "operations research" \
+  --keyword "quality engineering" \
+  --keyword "ergonomics" \
+  --keyword "nuclear engineering" \
+  --keyword "biomedical engineering" \
+  --keyword "tissue engineering" \
+  --keyword "chemical engineering" \
+  --keyword "environmental engineering" \
+  --keyword "computer science" \
+  --keyword "algorithms" \
+  --keyword "data structures" \
+  --keyword "theory of computation" \
+  --keyword "computational complexity" \
+  --keyword "programming languages" \
+  --keyword "compilers" \
+  --keyword "operating systems" \
+  --keyword "computer networks" \
+  --keyword "distributed systems" \
+  --keyword "databases" \
+  --keyword "computer architecture" \
+  --keyword "embedded systems" \
+  --keyword "parallel computing" \
+  --keyword "cloud computing" \
+  --keyword "software engineering" \
+  --keyword "software architecture" \
+  --keyword "design patterns" \
+  --keyword "software testing" \
+  --keyword "agile development" \
+  --keyword "DevOps" \
+  --keyword "computer graphics" \
+  --keyword "rendering" \
+  --keyword "computer vision" \
+  --keyword "natural language processing" \
+  --keyword "speech recognition" \
+  --keyword "machine learning" \
+  --keyword "deep learning" \
+  --keyword "reinforcement learning" \
+  --keyword "artificial intelligence" \
+  --keyword "generative AI" \
+  --keyword "large language models" \
+  --keyword "neural networks" \
+  --keyword "data mining" \
+  --keyword "information retrieval" \
+  --keyword "recommender systems" \
+  --keyword "knowledge graphs" \
+  --keyword "data science" \
+  --keyword "big data" \
+  --keyword "cybersecurity" \
+  --keyword "network security" \
+  --keyword "ethical hacking" \
+  --keyword "digital forensics" \
+  --keyword "data privacy" \
+  --keyword "human-computer interaction" \
+  --keyword "user experience design" \
+  --keyword "web development" \
+  --keyword "mobile app development" \
+  --keyword "microservices" \
+  --keyword "blockchain" \
+  --keyword "smart contracts" \
+  --keyword "quantum computing" \
+  --keyword "computational geometry" \
+  --keyword "scientific computing" \
+  --keyword "high performance computing" \
+  --keyword "Internet of Things" \
+  --keyword "virtual reality" \
+  --keyword "augmented reality" \
+  --keyword "game development" \
+  --keyword "game design" \
+  --keyword "robotics" \
+  --keyword "automation" \
+  --keyword "formal verification" \
+  --keyword "computational neuroscience" \
+  --keyword "Python programming" \
+  --keyword "C++ programming" \
+  --keyword "Linux" \
+  --keyword "open source" \
+  --keyword "philosophy" \
+  --keyword "metaphysics" \
+  --keyword "epistemology" \
+  --keyword "ethics" \
+  --keyword "logic" \
+  --keyword "aesthetics" \
+  --keyword "philosophy of mind" \
+  --keyword "philosophy of science" \
+  --keyword "philosophy of language" \
+  --keyword "philosophy of religion" \
+  --keyword "political philosophy" \
+  --keyword "applied ethics" \
+  --keyword "environmental ethics" \
+  --keyword "existentialism" \
+  --keyword "phenomenology" \
+  --keyword "hermeneutics" \
+  --keyword "pragmatism" \
+  --keyword "analytic philosophy" \
+  --keyword "continental philosophy" \
+  --keyword "stoicism" \
+  --keyword "utilitarianism" \
+  --keyword "rationalism" \
+  --keyword "empiricism" \
+  --keyword "skepticism" \
+  --keyword "free will" \
+  --keyword "consciousness" \
+  --keyword "Plato" \
+  --keyword "Aristotle" \
+  --keyword "Kant" \
+  --keyword "Hegel" \
+  --keyword "Nietzsche" \
+  --keyword "Descartes" \
+  --keyword "Spinoza" \
+  --keyword "Hume" \
+  --keyword "Wittgenstein" \
+  --keyword "Heidegger" \
+  --keyword "Sartre" \
+  --keyword "Camus" \
+  --keyword "Foucault" \
+  --keyword "Confucianism" \
+  --keyword "Taoism" \
+  --keyword "Chinese philosophy" \
+  --keyword "Indian philosophy" \
+  --keyword "Buddhist philosophy" \
+  --keyword "religion" \
+  --keyword "comparative religion" \
+  --keyword "theology" \
+  --keyword "Christianity" \
+  --keyword "Catholicism" \
+  --keyword "Islam" \
+  --keyword "Judaism" \
+  --keyword "Hinduism" \
+  --keyword "Buddhism" \
+  --keyword "Zen" \
+  --keyword "Tibetan Buddhism" \
+  --keyword "Sufism" \
+  --keyword "mysticism" \
+  --keyword "biblical studies" \
+  --keyword "church history" \
+  --keyword "mythology" \
+  --keyword "Greek mythology" \
+  --keyword "Norse mythology" \
+  --keyword "Chinese mythology" \
+  --keyword "shamanism" \
+  --keyword "atheism" \
+  --keyword "spirituality" \
+  --keyword "history" \
+  --keyword "world history" \
+  --keyword "ancient history" \
+  --keyword "medieval history" \
+  --keyword "modern history" \
+  --keyword "historiography" \
+  --keyword "Chinese history" \
+  --keyword "Taiwan history" \
+  --keyword "Japanese history" \
+  --keyword "Korean history" \
+  --keyword "European history" \
+  --keyword "American history" \
+  --keyword "British history" \
+  --keyword "French history" \
+  --keyword "Russian history" \
+  --keyword "Roman history" \
+  --keyword "Greek history" \
+  --keyword "ancient Egypt" \
+  --keyword "Byzantine empire" \
+  --keyword "Ottoman empire" \
+  --keyword "Mongol empire" \
+  --keyword "Tang dynasty" \
+  --keyword "Song dynasty" \
+  --keyword "Ming dynasty" \
+  --keyword "Qing dynasty" \
+  --keyword "World War I" \
+  --keyword "World War II" \
+  --keyword "Cold War" \
+  --keyword "French Revolution" \
+  --keyword "Industrial Revolution" \
+  --keyword "Renaissance" \
+  --keyword "Enlightenment" \
+  --keyword "colonialism" \
+  --keyword "imperialism" \
+  --keyword "military history" \
+  --keyword "social history" \
+  --keyword "cultural history" \
+  --keyword "economic history" \
+  --keyword "history of science" \
+  --keyword "history of technology" \
+  --keyword "history of medicine" \
+  --keyword "oral history" \
+  --keyword "maritime history" \
+  --keyword "Silk Road" \
+  --keyword "literature" \
+  --keyword "literary theory" \
+  --keyword "literary criticism" \
+  --keyword "comparative literature" \
+  --keyword "world literature" \
+  --keyword "poetry" \
+  --keyword "poetics" \
+  --keyword "narratology" \
+  --keyword "creative writing" \
+  --keyword "children's literature" \
+  --keyword "science fiction" \
+  --keyword "fantasy" \
+  --keyword "detective fiction" \
+  --keyword "horror fiction" \
+  --keyword "thrillers" \
+  --keyword "romance novels" \
+  --keyword "historical fiction" \
+  --keyword "dystopian fiction" \
+  --keyword "magical realism" \
+  --keyword "modernism" \
+  --keyword "postmodernism" \
+  --keyword "essays" \
+  --keyword "biography" \
+  --keyword "memoir" \
+  --keyword "travel writing" \
+  --keyword "folklore" \
+  --keyword "fairy tales" \
+  --keyword "English literature" \
+  --keyword "American literature" \
+  --keyword "French literature" \
+  --keyword "German literature" \
+  --keyword "Russian literature" \
+  --keyword "Spanish literature" \
+  --keyword "Latin American literature" \
+  --keyword "Japanese literature" \
+  --keyword "Korean literature" \
+  --keyword "linguistics" \
+  --keyword "phonetics" \
+  --keyword "phonology" \
+  --keyword "morphology" \
+  --keyword "syntax" \
+  --keyword "semantics" \
+  --keyword "pragmatics" \
+  --keyword "sociolinguistics" \
+  --keyword "psycholinguistics" \
+  --keyword "historical linguistics" \
+  --keyword "computational linguistics" \
+  --keyword "corpus linguistics" \
+  --keyword "second language acquisition" \
+  --keyword "translation studies" \
+  --keyword "rhetoric" \
+  --keyword "English grammar" \
+  --keyword "Chinese language" \
+  --keyword "Japanese language" \
+  --keyword "Korean language" \
+  --keyword "French language" \
+  --keyword "German language" \
+  --keyword "Spanish language" \
+  --keyword "Latin" \
+  --keyword "Sanskrit" \
+  --keyword "sign language" \
+  --keyword "art history" \
+  --keyword "painting" \
+  --keyword "watercolor" \
+  --keyword "sculpture" \
+  --keyword "drawing" \
+  --keyword "printmaking" \
+  --keyword "photography" \
+  --keyword "contemporary art" \
+  --keyword "Chinese painting" \
+  --keyword "calligraphy" \
+  --keyword "ceramics" \
+  --keyword "architecture" \
+  --keyword "architectural design" \
+  --keyword "architectural history" \
+  --keyword "urban planning" \
+  --keyword "landscape architecture" \
+  --keyword "interior design" \
+  --keyword "graphic design" \
+  --keyword "industrial design" \
+  --keyword "product design" \
+  --keyword "fashion design" \
+  --keyword "textile design" \
+  --keyword "typography" \
+  --keyword "illustration" \
+  --keyword "animation" \
+  --keyword "film studies" \
+  --keyword "film directing" \
+  --keyword "documentary" \
+  --keyword "screenwriting" \
+  --keyword "theatre" \
+  --keyword "acting" \
+  --keyword "dance" \
+  --keyword "ballet" \
+  --keyword "music theory" \
+  --keyword "musicology" \
+  --keyword "music composition" \
+  --keyword "music production" \
+  --keyword "ethnomusicology" \
+  --keyword "jazz" \
+  --keyword "classical music" \
+  --keyword "opera" \
+  --keyword "popular music" \
+  --keyword "hip hop" \
+  --keyword "museum studies" \
+  --keyword "electronic music" \
+  --keyword "psychology" \
+  --keyword "cognitive psychology" \
+  --keyword "developmental psychology" \
+  --keyword "social psychology" \
+  --keyword "clinical psychology" \
+  --keyword "personality psychology" \
+  --keyword "positive psychology" \
+  --keyword "neuropsychology" \
+  --keyword "psychometrics" \
+  --keyword "psychotherapy" \
+  --keyword "counseling" \
+  --keyword "psychoanalysis" \
+  --keyword "cognitive behavioral therapy" \
+  --keyword "perception" \
+  --keyword "memory" \
+  --keyword "emotion" \
+  --keyword "motivation" \
+  --keyword "addiction" \
+  --keyword "trauma" \
+  --keyword "evolutionary psychology" \
+  --keyword "sociology" \
+  --keyword "social theory" \
+  --keyword "social stratification" \
+  --keyword "urban sociology" \
+  --keyword "rural sociology" \
+  --keyword "gender studies" \
+  --keyword "feminism" \
+  --keyword "queer theory" \
+  --keyword "family studies" \
+  --keyword "criminology" \
+  --keyword "demography" \
+  --keyword "migration studies" \
+  --keyword "poverty" \
+  --keyword "social movements" \
+  --keyword "cultural studies" \
+  --keyword "anthropology" \
+  --keyword "cultural anthropology" \
+  --keyword "ethnography" \
+  --keyword "archaeology" \
+  --keyword "media studies" \
+  --keyword "communication" \
+  --keyword "journalism" \
+  --keyword "public opinion" \
+  --keyword "popular culture" \
+  --keyword "science and technology studies" \
+  --keyword "digital humanities" \
+  --keyword "political science" \
+  --keyword "comparative politics" \
+  --keyword "international relations" \
+  --keyword "diplomacy" \
+  --keyword "geopolitics" \
+  --keyword "political economy" \
+  --keyword "public policy" \
+  --keyword "public administration" \
+  --keyword "governance" \
+  --keyword "democracy" \
+  --keyword "authoritarianism" \
+  --keyword "nationalism" \
+  --keyword "populism" \
+  --keyword "socialism" \
+  --keyword "capitalism" \
+  --keyword "liberalism" \
+  --keyword "conservatism" \
+  --keyword "human rights" \
+  --keyword "social justice" \
+  --keyword "security studies" \
+  --keyword "peace studies" \
+  --keyword "elections" \
+  --keyword "law" \
+  --keyword "jurisprudence" \
+  --keyword "constitutional law" \
+  --keyword "administrative law" \
+  --keyword "criminal law" \
+  --keyword "civil law" \
+  --keyword "contract law" \
+  --keyword "international law" \
+  --keyword "intellectual property" \
+  --keyword "environmental law" \
+  --keyword "economics" \
+  --keyword "microeconomics" \
+  --keyword "macroeconomics" \
+  --keyword "econometrics" \
+  --keyword "behavioral economics" \
+  --keyword "development economics" \
+  --keyword "labor economics" \
+  --keyword "international trade" \
+  --keyword "public finance" \
+  --keyword "monetary policy" \
+  --keyword "banking" \
+  --keyword "financial markets" \
+  --keyword "investment" \
+  --keyword "portfolio management" \
+  --keyword "corporate finance" \
+  --keyword "accounting" \
+  --keyword "taxation" \
+  --keyword "insurance" \
+  --keyword "risk management" \
+  --keyword "fintech" \
+  --keyword "cryptocurrency" \
+  --keyword "real estate" \
+  --keyword "environmental economics" \
+  --keyword "management" \
+  --keyword "leadership" \
+  --keyword "strategic management" \
+  --keyword "marketing" \
+  --keyword "consumer behavior" \
+  --keyword "branding" \
+  --keyword "advertising" \
+  --keyword "public relations" \
+  --keyword "human resource management" \
+  --keyword "organizational behavior" \
+  --keyword "entrepreneurship" \
+  --keyword "startups" \
+  --keyword "innovation" \
+  --keyword "project management" \
+  --keyword "operations management" \
+  --keyword "business analytics" \
+  --keyword "e-commerce" \
+  --keyword "logistics" \
+  --keyword "negotiation" \
+  --keyword "business ethics" \
+  --keyword "education" \
+  --keyword "pedagogy" \
+  --keyword "curriculum" \
+  --keyword "educational technology" \
+  --keyword "higher education" \
+  --keyword "early childhood education" \
+  --keyword "special education" \
+  --keyword "language education" \
+  --keyword "educational assessment" \
+  --keyword "lifelong learning" \
+  --keyword "STEM education" \
+  --keyword "online learning" \
+  --keyword "Don Quixote" \
+  --keyword "Moby Dick" \
+  --keyword "Pride and Prejudice" \
+  --keyword "Jane Eyre" \
+  --keyword "Wuthering Heights" \
+  --keyword "Great Expectations" \
+  --keyword "A Tale of Two Cities" \
+  --keyword "Crime and Punishment" \
+  --keyword "The Brothers Karamazov" \
+  --keyword "Anna Karenina" \
+  --keyword "War and Peace" \
+  --keyword "Les Miserables" \
+  --keyword "The Count of Monte Cristo" \
+  --keyword "Madame Bovary" \
+  --keyword "The Great Gatsby" \
+  --keyword "The Catcher in the Rye" \
+  --keyword "To Kill a Mockingbird" \
+  --keyword "The Grapes of Wrath" \
+  --keyword "The Old Man and the Sea" \
+  --keyword "1984" \
+  --keyword "Brave New World" \
+  --keyword "Fahrenheit 451" \
+  --keyword "Animal Farm" \
+  --keyword "Lord of the Flies" \
+  --keyword "One Hundred Years of Solitude" \
+  --keyword "The Stranger" \
+  --keyword "The Trial" \
+  --keyword "The Metamorphosis" \
+  --keyword "Ulysses" \
+  --keyword "Mrs Dalloway" \
+  --keyword "To the Lighthouse" \
+  --keyword "In Search of Lost Time" \
+  --keyword "The Master and Margarita" \
+  --keyword "Lolita" \
+  --keyword "Catch-22" \
+  --keyword "Slaughterhouse-Five" \
+  --keyword "Beloved" \
+  --keyword "Things Fall Apart" \
+  --keyword "The Name of the Rose" \
+  --keyword "Invisible Cities" \
+  --keyword "Siddhartha" \
+  --keyword "The Little Prince" \
+  --keyword "The Alchemist" \
+  --keyword "The Kite Runner" \
+  --keyword "Life of Pi" \
+  --keyword "Norwegian Wood" \
+  --keyword "Kafka on the Shore" \
+  --keyword "The Hobbit" \
+  --keyword "The Lord of the Rings" \
+  --keyword "The Silmarillion" \
+  --keyword "Harry Potter" \
+  --keyword "The Chronicles of Narnia" \
+  --keyword "A Song of Ice and Fire" \
+  --keyword "Dune" \
+  --keyword "Foundation" \
+  --keyword "Neuromancer" \
+  --keyword "Ender's Game" \
+  --keyword "The Left Hand of Darkness" \
+  --keyword "The Hitchhiker's Guide to the Galaxy" \
+  --keyword "Frankenstein" \
+  --keyword "Dracula" \
+  --keyword "The Picture of Dorian Gray" \
+  --keyword "Alice in Wonderland" \
+  --keyword "Sherlock Holmes" \
+  --keyword "Treasure Island" \
+  --keyword "Robinson Crusoe" \
+  --keyword "Gulliver's Travels" \
+  --keyword "The Three Musketeers" \
+  --keyword "The Call of the Wild" \
+  --keyword "On the Road" \
+  --keyword "One Flew Over the Cuckoo's Nest" \
+  --keyword "Never Let Me Go" \
+  --keyword "Convenience Store Woman" \
+  --keyword "Project Hail Mary" \
+  --keyword "The Martian" \
+  --keyword "Shakespeare" \
+  --keyword "Jane Austen" \
+  --keyword "Charles Dickens" \
+  --keyword "Mark Twain" \
+  --keyword "Hemingway" \
+  --keyword "Faulkner" \
+  --keyword "Fitzgerald" \
+  --keyword "Steinbeck" \
+  --keyword "Tolstoy" \
+  --keyword "Dostoevsky" \
+  --keyword "Chekhov" \
+  --keyword "Victor Hugo" \
+  --keyword "Proust" \
+  --keyword "Kafka" \
+  --keyword "Hermann Hesse" \
+  --keyword "Goethe" \
+  --keyword "Borges" \
+  --keyword "Gabriel Garcia Marquez" \
+  --keyword "Haruki Murakami" \
+  --keyword "Keigo Higashino" \
+  --keyword "Agatha Christie" \
+  --keyword "Arthur Conan Doyle" \
+  --keyword "Stephen King" \
+  --keyword "Dan Brown" \
+  --keyword "J.K. Rowling" \
+  --keyword "Tolkien" \
+  --keyword "George R.R. Martin" \
+  --keyword "Isaac Asimov" \
+  --keyword "Arthur C. Clarke" \
+  --keyword "Philip K. Dick" \
+  --keyword "Ursula K. Le Guin" \
+  --keyword "Ray Bradbury" \
+  --keyword "Margaret Atwood" \
+  --keyword "Toni Morrison" \
+  --keyword "Kazuo Ishiguro" \
+  --keyword "Italo Calvino" \
+  --keyword "Neil Gaiman" \
+  --keyword "Jules Verne" \
+  --keyword "H.G. Wells" \
+  --keyword "Oscar Wilde" \
+  --keyword "Virginia Woolf" \
+  --keyword "James Joyce" \
+  --keyword "George Orwell" \
+  --keyword "Aldous Huxley" \
+  --keyword "Edgar Allan Poe" \
+  --keyword "Lovecraft" \
+  --keyword "Kurt Vonnegut" \
+  --keyword "Harper Lee" \
+  --keyword "Cormac McCarthy" \
+  --keyword "Roald Dahl" \
+  --keyword "中國文學" \
+  --keyword "台灣文學" \
+  --keyword "紅樓夢" \
+  --keyword "三國演義" \
+  --keyword "水滸傳" \
+  --keyword "西遊記" \
+  --keyword "金瓶梅" \
+  --keyword "聊齋誌異" \
+  --keyword "史記" \
+  --keyword "詩經" \
+  --keyword "楚辭" \
+  --keyword "唐詩" \
+  --keyword "宋詞" \
+  --keyword "論語" \
+  --keyword "莊子" \
+  --keyword "道德經" \
+  --keyword "魯迅" \
+  --keyword "沈從文" \
+  --keyword "老舍" \
+  --keyword "張愛玲" \
+  --keyword "錢鍾書" \
+  --keyword "圍城" \
+  --keyword "金庸" \
+  --keyword "天龍八部" \
+  --keyword "射鵰英雄傳" \
+  --keyword "笑傲江湖" \
+  --keyword "鹿鼎記" \
+  --keyword "三毛" \
+  --keyword "余光中" \
+  --keyword "白先勇" \
+  --keyword "龍應台" \
+  --keyword "蔣勳" \
+  --keyword "莫言" \
+  --keyword "余華" \
+  --keyword "活著" \
+  --keyword "平凡的世界" \
+  --keyword "白鹿原" \
+  --keyword "王小波" \
+  --keyword "三體" \
+  --keyword "劉慈欣" \
+  --keyword "吳明益" \
+  --keyword "解憂雜貨店" \
+  --keyword "manga" \
+  --keyword "graphic novel" \
+  --keyword "One Piece" \
+  --keyword "Naruto" \
+  --keyword "Dragon Ball" \
+  --keyword "Detective Conan" \
+  --keyword "Slam Dunk" \
+  --keyword "Attack on Titan" \
+  --keyword "Demon Slayer" \
+  --keyword "Jujutsu Kaisen" \
+  --keyword "Spy x Family" \
+  --keyword "Death Note" \
+  --keyword "Doraemon" \
+  --keyword "light novel" \
+  --keyword "Sword Art Online" \
+  --keyword "picture books" \
+  --keyword "young adult fiction" \
+  --keyword "Percy Jackson" \
+  --keyword "The Hunger Games" \
+  --keyword "Charlotte's Web" \
+  --keyword "Dr. Seuss" \
+  --keyword "Little Women" \
+  --keyword "Anne of Green Gables" \
+  --keyword "The Secret Garden" \
+  --keyword "Charlie and the Chocolate Factory" \
+  --keyword "A Wrinkle in Time" \
+  --keyword "The Giver" \
+  --keyword "Wonder" \
+  --keyword "Sapiens" \
+  --keyword "Guns Germs and Steel" \
+  --keyword "The Selfish Gene" \
+  --keyword "Why We Sleep" \
+  --keyword "The Body Keeps the Score" \
+  --keyword "Thinking Fast and Slow" \
+  --keyword "Freakonomics" \
+  --keyword "The Black Swan" \
+  --keyword "Outliers" \
+  --keyword "Quiet" \
+  --keyword "Mindset" \
+  --keyword "Grit" \
+  --keyword "Atomic Habits" \
+  --keyword "The Power of Habit" \
+  --keyword "The 7 Habits of Highly Effective People" \
+  --keyword "How to Win Friends and Influence People" \
+  --keyword "Deep Work" \
+  --keyword "Flow" \
+  --keyword "Man's Search for Meaning" \
+  --keyword "The Courage to Be Disliked" \
+  --keyword "Ikigai" \
+  --keyword "Educated" \
+  --keyword "Becoming" \
+  --keyword "When Breath Becomes Air" \
+  --keyword "Steve Jobs" \
+  --keyword "Elon Musk" \
+  --keyword "The Lean Startup" \
+  --keyword "Zero to One" \
+  --keyword "Principles" \
+  --keyword "The Intelligent Investor" \
+  --keyword "Rich Dad Poor Dad" \
+  --keyword "The Psychology of Money" \
+  --keyword "The Design of Everyday Things" \
+  --keyword "Factfulness" \
+  --keyword "A Brief History of Time" \
+  --keyword "Silent Spring" \
+  --keyword "Why Nations Fail" \
+  --keyword "Justice: What's the Right Thing to Do" \
+  --keyword "Sophie's World" \
+  --keyword "Meditations" \
+  --keyword "The Art of War" \
+  --keyword "The Prince" \
+  --keyword "The Structure of Scientific Revolutions" \
+  --keyword "Godel Escher Bach" \
+  --keyword "Clean Code" \
+  --keyword "self-help" \
+  --keyword "productivity" \
+  --keyword "time management" \
+  --keyword "mindfulness" \
+  --keyword "meditation" \
+  --keyword "yoga" \
+  --keyword "fitness" \
+  --keyword "running" \
+  --keyword "hiking" \
+  --keyword "travel" \
+  --keyword "cooking" \
+  --keyword "baking" \
+  --keyword "coffee" \
+  --keyword "wine" \
+  --keyword "healthy eating" \
+  --keyword "minimalism" \
+  --keyword "gardening" \
+  --keyword "pets" \
+  --keyword "woodworking" \
+  --keyword "knitting" \
+  --keyword "journaling" \
+  --keyword "board games" \
+  --keyword "chess" \
+  --keyword "go game" \
+  --keyword "sports" \
+  --keyword "basketball" \
+  --keyword "baseball" \
+  --keyword "soccer" \
+  --keyword "tennis" \
+  --keyword "swimming" \
+  --keyword "cycling" \
+  --keyword "martial arts" \
+  --keyword "tai chi" \
+  --keyword "esports" \
+  --keyword "anime" \
+  --keyword "K-pop" \
+  --keyword "astrology" \
+  --keyword "tarot" \
+  --keyword "feng shui" \
+  --keyword "parenting" \
+  --keyword "pregnancy" \
+  --keyword "marriage" \
+  --keyword "dating" \
+  --keyword "relationships" \
+  --keyword "public speaking" \
+  --keyword "emotional intelligence" \
+  --keyword "personal finance" \
+  --keyword "budgeting" \
+  --keyword "career development" \
+  --keyword "resume writing" \
+  --keyword "job interview" \
+  --keyword "memory techniques" \
+  --keyword "speed reading" \
+  --keyword "note-taking" \
+  --keyword "critical thinking" \
+  --keyword "decision making" \
+  --keyword "creativity" \
+  --keyword "design thinking" \
+  --keyword "storytelling" \
+  --keyword "popular science" \
+  --database "data/library.db"

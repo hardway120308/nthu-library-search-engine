@@ -33,11 +33,11 @@ class FakeFetcher:
     async def get_results(self) -> list[str]:
         return self.pages[self.page_index]
 
-    async def has_next_page(self) -> bool:
-        return self.page_index + 1 < len(self.pages)
-
-    async def next_page(self) -> None:
+    async def next_page(self) -> bool:
+        if self.page_index + 1 >= len(self.pages):
+            return False
         self.page_index += 1
+        return True
 
 
 class KeywordFetcher(FakeFetcher):

@@ -52,7 +52,7 @@ async def crawl_book_ids(
                 await fetcher.visit()
             else:
                 await fetcher.visit(keyword)
-            page_number = 0
+            page_number = 1
             while True:
                 results = await fetcher.get_results()
                 if not results:
@@ -64,7 +64,6 @@ async def crawl_book_ids(
                     break
                 book_id_synchronizer.sync(results)
                 unique_book_ids.update(results)
-                page_number += 1
                 pages_crawled += 1
                 Logger.info(
                     "Fetched keyword %r page %d: %d book ID(s), %d unique total.",
@@ -73,11 +72,14 @@ async def crawl_book_ids(
                     len(results),
                     len(unique_book_ids),
                 )
+                page_number += 1
 
-                if not await fetcher.has_next_page():
-                    Logger.info("No next page for keyword %r.", keyword)
+                if not await fetcher.next_page():
+                    Logger.info(
+                        "Could not click the next page for keyword %r; stopping.",
+                        keyword,
+                    )
                     break
-                await fetcher.next_page()
     finally:
         await _close_client_gracefully(client)
 

@@ -261,18 +261,14 @@ class SearchListFetcher(Fetcher):
         button_50 = self.client.page.locator("div.bulks-options button").last
         await button_50.click()
 
-    async def next_page(self) -> None:
+    async def next_page(self) -> bool:
         """Go to the next page of search results"""
-
-        async def operation() -> None:
+        try:
             await self._next_page_once()
-
-        await self._run_with_retry(operation, operation_name="search.next_page")
-
-    async def has_next_page(self) -> bool:
-        """Return whether the search page exposes an actionable next button."""
-        button = self.client.page.locator("div.counter-next > a").first
-        return await button.count() != 0
+        except TIMEOUT_EXCEPTIONS:
+            Logger.info("Next page button could not be clicked.")
+            return False
+        return True
 
     async def _next_page_once(self) -> None:
         button = self.client.page.locator("div.counter-next > a").first
