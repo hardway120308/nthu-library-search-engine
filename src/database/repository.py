@@ -107,6 +107,9 @@ class BookRepository:
         """
         delete the row that's unnecessary after update in book_authors table
         """
+        if not author_ids:
+            cur.execute("DELETE FROM book_authors WHERE book_id = ?", (book_id,))
+            return
         placeholders = ", ".join(["?"] * len(author_ids))
         cmd = f"""
         DELETE FROM book_authors
@@ -122,6 +125,10 @@ class BookRepository:
         """
         delete the row that's unnecessary after update in book_subjects table
         """
+        if not subject_ids:
+            cur.execute("DELETE FROM book_subjects WHERE book_id = ?", (book_id,))
+            return
+
         placeholders = ", ".join(["?"] * len(subject_ids))
         cmd = f"""
         DELETE FROM book_subjects

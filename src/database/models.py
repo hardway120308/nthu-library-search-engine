@@ -91,10 +91,52 @@ class Book:
                     return result
             return default
 
+        def author_value() -> str:
+            for label, result in values.items():
+                if result and (
+                    label in {"author", "authors", "creator", "creators"}
+                    or "author" in label
+                    or "creator" in label
+                    or "著者" in label
+                    or "作者" in label
+                    or "主要作者" in label
+                    or "責任者" in label
+                ):
+                    return result
+            return ""
+
+        def isbn_value() -> str:
+            for label in ("isbn", "國際標準書號", "internationalstandardbooknumber"):
+                result = values.get(label)
+                if result:
+                    if label == "isbn":
+                        return result.strip()
+
+                    match = re.search(
+                        r"(?<!\d)(?:97[89][ -]?)?(?:\d[ -]?){9}[\dXx](?!\d)",
+                        result,
+                    )
+                    if match:
+                        return re.sub(r"[ -]", "", match.group()).upper()
+
+            for label, result in values.items():
+                if not result:
+                    continue
+                if "isbn" in label or "國際標準書號" in label or "識別號" in label:
+                    match = re.search(
+                        r"(?<!\d)(?:97[89][ -]?)?(?:\d[ -]?){9}[\dXx](?!\d)",
+                        result,
+                    )
+                    if match:
+                        return re.sub(r"[ -]", "", match.group()).upper()
+            return ""
+
         publish_year_text = value(
             "Publication Date",
             "出版日期",
             "出版年",
+            "Date",
+            "日期",
             default="0",
         )
         year_match = re.search(r"\d{4}", publish_year_text or "")
@@ -107,13 +149,16 @@ class Book:
             publish_year=publish_year,
             summary=value("Description", "摘要", "內容簡介") or "",
             language=value("Language", "語言", default="unknown") or "unknown",
-            isbn=value("ISBN", "國際標準書號", default=f"unknown:{source_id}")
-            or f"unknown:{source_id}",
+            isbn=isbn_value() or f"unknown:{source_id}",
             publisher=value("Publisher", "出版者", "出版社", default="unknown")
             or "unknown",
-            authors=_split_values(value("Author", "Authors", "作者") or ""),
+            authors=_split_values(
+                value("Author", "Authors", "作者", default=None) or author_value(),
+                separators=r"[,;；、/\n]+",
+            ),
             subjects=_split_values(
-                value("Subject", "Subjects", "主題", "主題詞") or ""
+                value("Subject", "Subjects", "主題", "主題詞") or "",
+                separators=r"\s*--\s*|[,;；、\n]+",
             ),
         )
 
@@ -122,8 +167,12 @@ def _normalise_label(label: str) -> str:
     return re.sub(r"[^\w]", "", label).casefold()
 
 
-def _split_values(value: str) -> tuple[str, ...]:
+def _split_values(
+    value: str,
+    *,
+    separators: str = r"[,;；、\n]+",
+) -> tuple[str, ...]:
     if not value:
         return ("unknown",)
-    values = re.split(r"[,;；、\n]+", value)
+    values = re.split(separators, value)
     return tuple(item.strip() for item in values if item.strip()) or ("unknown",)

@@ -93,3 +93,84 @@ def test_book_from_detail_mapping() -> None:
     assert book.authors == (Author("作者甲"), Author("作者乙"))
     assert book.subjects == (Subject("資料庫"), Subject("資訊系統"))
     assert book.publish_year == 2024
+
+
+def test_book_from_detail_mapping_accepts_author_aliases() -> None:
+    book = Book.from_details(
+        "author-alias-id",
+        {
+            "題名": "測試書籍",
+            "Author(s)": "作者甲 / 作者乙",
+            "出版社": "清華出版社",
+            "ISBN": "978-2",
+        },
+    )
+
+    assert book.authors == (Author("作者甲"), Author("作者乙"))
+
+
+def test_book_from_detail_mapping_accepts_live_date_field() -> None:
+    book = Book.from_details(
+        "date-id",
+        {
+            "題名": "Ab1 subgroups",
+            "日期": "1999.",
+        },
+    )
+
+    assert book.publish_year == 1999
+
+
+def test_book_from_detail_mapping_parses_hierarchical_subjects() -> None:
+    book = Book.from_details(
+        "subject-id",
+        {
+            "題名": "主題解析測試",
+            "主題": "Mathematics education -- Numerical mathematics -- Mathematical software",
+        },
+    )
+
+    assert book.subjects == (
+        Subject("Mathematics education"),
+        Subject("Numerical mathematics"),
+        Subject("Mathematical software"),
+    )
+
+
+def test_book_from_detail_mapping_uses_start_of_publish_year_range() -> None:
+    book = Book.from_details(
+        "range-id",
+        {
+            "題名": "範圍出版年份",
+            "日期": "1999-2003.",
+        },
+    )
+
+    assert book.publish_year == 1999
+
+
+def test_book_from_detail_mapping_accepts_live_author_creator_label() -> None:
+    book = Book.from_details(
+        "live-author-id",
+        {
+            "題名": "資訊工程",
+            "作者/創建者": "行政院國家科學委員會編輯委員",
+            "出版者": "台北巿 : 行政院國家科學委員會",
+            "識別號": "ISBN : (平裝)",
+        },
+    )
+
+    assert book.authors == (Author("行政院國家科學委員會編輯委員"),)
+    assert book.isbn == "unknown:live-author-id"
+
+
+def test_book_from_detail_mapping_extracts_isbn_from_identifier_label() -> None:
+    book = Book.from_details(
+        "isbn-id",
+        {
+            "題名": "測試 ISBN",
+            "識別號": "ISBN : 978-986-123-456-7 (平裝)",
+        },
+    )
+
+    assert book.isbn == "9789861234567"

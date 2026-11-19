@@ -90,5 +90,16 @@ def test_sqlite_book_synchronizer_updates_book_details(tmp_path: Path) -> None:
             "SELECT title, isbn FROM books WHERE source_id = ?",
             ("book-1",),
         ).fetchone()
+        authors = database.raw_conn.execute(
+            """
+            SELECT authors.name
+            FROM book_authors
+            JOIN authors ON authors.id = book_authors.author_id
+            JOIN books ON books.id = book_authors.book_id
+            WHERE books.source_id = ?
+            """,
+            ("book-1",),
+        ).fetchall()
 
     assert row == ("Updated title", "isbn-1")
+    assert authors == [("Author",)]
