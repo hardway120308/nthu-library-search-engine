@@ -80,7 +80,9 @@ uv run nthu-library-search-engine --help
 uv run nthu-library-search-engine search --help
 ```
 
-## Set Environment Variable
+## Run Web Server
+
+### Set Environment Variable
 
 First, create a `.env` file in the project root directory
 
@@ -96,4 +98,11 @@ In production
 HOST=0.0.0.0
 PORT=8000
 RELOAD=False
+```
+
+### Start Server
+
+Run the following command in project root directory.
+```
+python src/api/main.py
 ```
