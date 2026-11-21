@@ -5,6 +5,7 @@ import os
 import dotenv
 import uvicorn
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from routes import create_router
 
 # TODO: from database.connection import DatabaseConnection
@@ -20,6 +21,11 @@ def create_app():
     # TODO: 搜尋功能尚未實作時，先保留 health 或基本狀態 endpoint。
     app = FastAPI()
     app.include_router(create_router())
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins= ["http://127.0.0.1:5500"]
+    )
+
 
     return app
 

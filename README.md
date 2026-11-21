@@ -80,7 +80,7 @@ uv run nthu-library-search-engine --help
 uv run nthu-library-search-engine search --help
 ```
 
-## Run Web Server
+## Open the Website
 
 ### Set Environment Variable
 
@@ -93,16 +93,29 @@ PORT=8000
 RELOAD=True
 ```
 
-In production
+In production (for localhost)
 ```
-HOST=0.0.0.0
+HOST=127.0.0.1
 PORT=8000
 RELOAD=False
 ```
 
-### Start Server
+### Run Application Server
 
 Run the following command in project root directory.
-```
+```bash
 python src/api/main.py
 ```
+
+### Run Web Server
+
+First, create a web server in project root directory.
+```bash
+python -m http.server 5500 --bind 127.0.0.1
+```
+
+Then, open the web.
+```bash
+xdg-open http://127.0.0.1:5500/src/webpage/webpage.html
+```
+
