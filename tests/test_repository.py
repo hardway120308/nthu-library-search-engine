@@ -72,3 +72,48 @@ def test_upsert_accepts_nested_book_metadata(tmp_path: Path):
     assert result.publisher == Publisher("Nested publisher")
     assert result.authors == (Author("Nested author"),)
     assert result.subjects == (Subject("Nested subject"),)
+
+
+def test_upsert_skips_book_when_constraint_is_violated(tmp_path: Path):
+    with DatabaseConnection(tmp_path / "test.db") as db:
+        db.initialize_schema()
+
+    repo = BookRepository(db)
+    existing = Book(
+        source_id="existing-id",
+        title="Existing title",
+        cover=None,
+        publish_year=2026,
+        summary="Summary",
+        language="zh-TW",
+        isbn="duplicate-isbn",
+        publisher="Existing publisher",
+        authors=("Existing author",),
+        subjects=("Existing subject",),
+    )
+    repo.upsert(existing)
+
+    duplicate = Book(
+        source_id="duplicate-id",
+        title="Duplicate title",
+        cover=None,
+        publish_year=2026,
+        summary="Summary",
+        language="zh-TW",
+        isbn="duplicate-isbn",
+        publisher="Duplicate publisher",
+        authors=("Duplicate author",),
+        subjects=("Duplicate subject",),
+    )
+
+    assert repo.upsert(duplicate) is False
+    with DatabaseConnection(tmp_path / "test.db") as database:
+        assert database.raw_conn is not None
+        assert database.raw_conn.execute(
+            "SELECT COUNT(*) FROM books WHERE source_id = ?",
+            ("duplicate-id",),
+        ).fetchone() == (0,)
+        assert database.raw_conn.execute(
+            "SELECT COUNT(*) FROM authors WHERE name = ?",
+            ("Duplicate author",),
+        ).fetchone() == (0,)
