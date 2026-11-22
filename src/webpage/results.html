@@ -113,10 +113,71 @@
       border-color: #ddd;
       cursor: not-allowed;
     }
+    .magic-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, #1b2735 0%, #090a0f 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      color: #ffd700;
+      animation: magicFadeOut 2.4s ease-in-out forwards;
+      pointer-events: none;
+    }
+    .magic-wand {
+      font-size: 64px;
+      animation: wandCast 0.8s ease-in-out infinite alternate;
+      filter: drop-shadow(0 0 20px #ffd700);
+    }
+    .magic-spell {
+      margin-top: 16px;
+      font-size: 24px;
+      font-weight: bold;
+      letter-spacing: 4px;
+      text-shadow: 0 0 12px #ffd700, 0 0 24px #dfba04;
+    }
+    @keyframes wandCast {
+      from { transform: rotate(-20deg) scale(0.95); }
+      to   { transform: rotate(20deg) scale(1.15); }
+    }
+    @keyframes magicFadeOut {
+      0%, 70% { opacity: 1; }
+      100%    { opacity: 0; visibility: hidden; }
+    }
+    .person-side-card {
+      position: fixed;
+      top: 120px;                 
+      right: 32px;                
+      width: 300px;               
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      text-align: center;
+      z-index: 50;
+    }
+    .person-side-card img {
+      width: 100%;
+      height: 240px;
+      object-fit: cover;          
+      border-radius: 8px;
+    }
+    .person-side-card .person-name {
+      margin-top: 8px;
+      font-weight: bold;
+      color: #2c3e50;
+      font-size: 15px;
+    }
   </style>
 </head>
 <body>
   <div id="app" class="container">
+    <div v-if="personCard" class="person-side-card">
+      <img :src="personCard.img" :alt="personCard.name">
+    </div>
+    <div v-if="showMagic" class="magic-overlay">
+      <div class="magic-wand">🪄✨</div>
+      <div class="magic-spell">魔法搜尋中...</div>
+    </div>
     <div class="top-search-bar">
       <input v-model="searchInput" @keyup.enter="searchAgain" placeholder="修改關鍵字再次搜尋...">
       <button @click="searchAgain">搜尋</button>
@@ -164,6 +225,8 @@
         const books = ref([]);
         const isLoading = ref(true);
         const errorMessage = ref('');
+        const showMagic = ref(false);
+        const personCard = ref(null);
         const formatAuthors = (authors) => {
           if (!Array.isArray(authors) || authors.length === 0) return '未知';
           return authors.map(a => a.name).join('、');
@@ -171,14 +234,23 @@
         onMounted(async () => {
           const params = new URLSearchParams(window.location.search);
           const kw = params.get('keyword');
-
+          
           if (!kw) {
             errorMessage.value = '未提供搜尋關鍵字。';
             isLoading.value = false;
             return;
           }
+          const lowerKw = kw.toLowerCase();
           keyword.value = kw;
           searchInput.value = kw;
+          if (kw.includes('哈利波特') || kw.toLowerCase().includes('harry potter')) {
+            showMagic.value = true;
+            setTimeout(() => {
+              showMagic.value = false;
+            }, 2400);
+          }
+          if (lowerKw.includes('jensen huang') || kw.includes('黃仁勳')) {
+            personCard.value = {img: 'huang.jpg' };}
           if (USE_MOCK_DATA) {
             books.value = Array.from({ length: 45 }, (_, i) => ({ source_id: 'id' + i, title: '測試書籍 #' + (i + 1), authors: [{ name: '測試作者' }] }))
             isLoading.value = false;
@@ -216,10 +288,17 @@
         const searchAgain = () => {
           const query = searchInput.value.trim();
           if (!query) return;
+          if (query === '踩地雷' || query.toLowerCase() === 'minesweeper') {
+            window.location.href = 'minesweeper.html'; // 路徑
+            return;
+          }
+          if (query === '瑞克搖') {
+            window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank');
+          }
           window.location.href = `results.html?keyword=${encodeURIComponent(query)}`;
         };
         return { keyword, searchInput, books, paginatedBooks, 
-          currentPage, totalPages, isLoading, errorMessage, 
+          currentPage, totalPages, isLoading, errorMessage,showMagic,personCard,
           formatAuthors, goToDetail, changePage, searchAgain };
       }
     }).mount('#app');

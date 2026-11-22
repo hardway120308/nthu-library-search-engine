@@ -109,6 +109,13 @@
             alert('請先輸入關鍵字！');
             return;
           }
+          if (query === '踩地雷' || query.toLowerCase() === 'minesweeper') {
+            window.location.href = 'minesweeper.html'; // 路徑
+            return;
+          }
+          if (query === '瑞克搖') {
+            window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank');
+          }
           window.location.href = `results.html?keyword=${encodeURIComponent(query)}`;
         };
 
