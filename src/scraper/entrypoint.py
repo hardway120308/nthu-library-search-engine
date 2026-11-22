@@ -6,12 +6,15 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
 from database.connection import DatabaseConnection
-from database.models import Book
 from database.repository import BookRepository
 
 from .client import WebClient
 from .fetcher import BookDetailFetcher, SearchListFetcher
+from .parser import parse_book_details
 from .sync import CrawlSynchronizer, SQLiteBookSynchronizer, TextFileSynchronizer
 
 Logger = logging.getLogger(__name__)
@@ -52,7 +55,7 @@ async def crawl_book_ids(
                 await fetcher.visit()
             else:
                 await fetcher.visit(keyword)
-            page_number = 0
+            page_number = 1
             while True:
                 results = await fetcher.get_results()
                 if not results:
@@ -64,7 +67,6 @@ async def crawl_book_ids(
                     break
                 book_id_synchronizer.sync(results)
                 unique_book_ids.update(results)
-                page_number += 1
                 pages_crawled += 1
                 Logger.info(
                     "Fetched keyword %r page %d: %d book ID(s), %d unique total.",
@@ -73,11 +75,14 @@ async def crawl_book_ids(
                     len(results),
                     len(unique_book_ids),
                 )
+                page_number += 1
 
-                if not await fetcher.has_next_page():
-                    Logger.info("No next page for keyword %r.", keyword)
+                if not await fetcher.next_page():
+                    Logger.info(
+                        "Could not click the next page for keyword %r; stopping.",
+                        keyword,
+                    )
                     break
-                await fetcher.next_page()
     finally:
         await _close_client_gracefully(client)
 
@@ -108,11 +113,21 @@ async def update_book_details(
     updated = 0
     try:
         for source_id in source_ids:
-            fetcher = BookDetailFetcher(client, source_id)
-            await fetcher.visit()
-            details = await fetcher.get_details()
-            book = Book.from_details(source_id, details)
-            book_synchronizer.sync(book)
+            try:
+                fetcher = BookDetailFetcher(client, source_id)
+                await fetcher.visit()
+                details = await fetcher.get_details()
+                if not details:
+                    Logger.warning("Skipping book %s: detail page returned no data.", source_id)
+                    continue
+                book = parse_book_details(source_id, details)
+            except (PlaywrightError, PlaywrightTimeoutError, TimeoutError, ValueError) as error:
+                Logger.warning("Skipping book %s: unable to fetch details (%s)", source_id, error)
+                continue
+
+            if not book_synchronizer.sync(book):
+                Logger.warning("Skipping book %s: database constraint violation.", source_id)
+                continue
             updated += 1
             Logger.info("Updated book details for %s.", source_id)
     finally:

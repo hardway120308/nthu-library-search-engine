@@ -4,7 +4,6 @@ from typing import cast
 import pytest
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-import scraper.fetcher as fetcher_module
 from scraper import WebClient
 from scraper.fetcher import BookDetailFetcher, Fetcher, SearchListFetcher
 
@@ -29,6 +28,27 @@ class FakePage:
 class FakeClient:
     def __init__(self) -> None:
         self.page = FakePage()
+
+
+class ClickFailLocator:
+    @property
+    def first(self) -> ClickFailLocator:
+        return self
+
+    async def click(self) -> None:
+        raise PlaywrightTimeoutError("next page is unavailable")
+
+
+class ClickFailPage(FakePage):
+    def locator(self, selector: str) -> ClickFailLocator:
+        assert selector == "div.counter-next > a"
+        return ClickFailLocator()
+
+
+class ClickFailClient(FakeClient):
+    def __init__(self) -> None:
+        super().__init__()
+        self.page = ClickFailPage()
 
 
 def test_search_url_contains_encoded_keyword() -> None:
@@ -74,37 +94,22 @@ class DummyFetcher(Fetcher):
 
 @pytest.mark.asyncio
 async def test_retry_repeats_timeout_until_operation_succeeds(
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = FakeClient()
     client.page.timeout_calls = 2
     fetcher = DummyFetcher(client, max_retries=2, retry_delay=0)
-    prompts: list[str] = []
-
-    async def fake_to_thread(function: object, prompt: str) -> None:
-        assert function is input
-        prompts.append(prompt)
-
-    monkeypatch.setattr(fetcher_module.asyncio, "to_thread", fake_to_thread)
 
     await fetcher.wait_for_selector("selector", timeout=100)
 
     assert client.page.wait_for_selector_calls == 3
-    assert len(prompts) == 1
 
 
 @pytest.mark.asyncio
 async def test_retry_raises_timeout_after_max_retries(
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = FakeClient()
     client.page.timeout_calls = 2
     fetcher = DummyFetcher(client, max_retries=1, retry_delay=0)
-
-    async def fake_to_thread(function: object, prompt: str) -> None:
-        assert function is input
-
-    monkeypatch.setattr(fetcher_module.asyncio, "to_thread", fake_to_thread)
 
     with pytest.raises(PlaywrightTimeoutError):
         await fetcher.wait_for_selector("selector", timeout=100)
@@ -125,3 +130,11 @@ async def test_retry_does_not_catch_unrelated_errors() -> None:
         await fetcher.run(operation)
 
     assert client.page.reload_count == 0
+
+
+@pytest.mark.asyncio
+async def test_next_page_returns_false_when_button_cannot_be_clicked() -> None:
+    client = cast(WebClient, ClickFailClient())
+    fetcher = SearchListFetcher(client)
+
+    assert await fetcher.next_page() is False

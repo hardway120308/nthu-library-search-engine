@@ -1,27 +1,29 @@
 """Pydantic request and response schema template."""
 
-
 # TODO: from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 
 class PublisherResponse(BaseModel):
-    model_config = ConfigDict(from_attributes= True)
+    model_config = ConfigDict(from_attributes=True)
 
     name: str
+
 
 class AuthorResponse(BaseModel):
-    model_config = ConfigDict(from_attributes= True)
+    model_config = ConfigDict(from_attributes=True)
 
     name: str
+
 
 class SubjectResponse(BaseModel):
-    model_config = ConfigDict(from_attributes= True)
+    model_config = ConfigDict(from_attributes=True)
 
     name: str
 
+
 class DetailedBookResponse(BaseModel):
-    model_config = ConfigDict(from_attributes= True)
+    model_config = ConfigDict(from_attributes=True)
 
     source_id: str
     title: str
@@ -34,12 +36,14 @@ class DetailedBookResponse(BaseModel):
     authors: list[AuthorResponse]
     subjects: list[SubjectResponse]
 
+
 class ShortBookResponse(BaseModel):
-    model_config = ConfigDict(from_attributes= True)
+    model_config = ConfigDict(from_attributes=True)
 
     source_id: str
     title: str
     authors: list[AuthorResponse]
+
 
 class StatisticsResponse:
     # TODO: 繼承 pydantic BaseModel。

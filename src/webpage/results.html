@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>搜尋結果 - 圖書搜尋系統</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    body {
+      background-color: #f7f9fb;
+      font-family: sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      width: 650px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 15px;
+      margin-bottom: 20px;
+    }
+    .back-link {
+      color: #158b56;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .book-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .book-card {
+      padding: 16px;
+      border: 1px solid #e1e8ed;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      background-color: #fafbfc;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+    .book-card:hover {
+      background-color: #f0f7f4;
+      border-color: #158b56;
+    }
+    .book-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2c3e50;
+      margin-bottom: 6px;
+    }
+    .book-author {
+      font-size: 14px;
+      color: #555;
+    }
+    .status-msg {
+      color: #666;
+      padding: 20px 0;
+    }
+    .top-search-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .top-search-bar input {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      outline: none;
+    }
+    .top-search-bar button {
+      padding: 10px 20px;
+      font-size: 15px;
+      background-color: #158b56;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .result-count {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 16px;
+    }
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .page-btn {
+      padding: 8px 16px;
+      background-color: white;
+      color: #158b56;
+      border: 1px solid #158b56;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .page-btn:disabled {
+      color: #aaa;
+      border-color: #ddd;
+      cursor: not-allowed;
+    }
+    .magic-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, #1b2735 0%, #090a0f 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      color: #ffd700;
+      animation: magicFadeOut 2.4s ease-in-out forwards;
+      pointer-events: none;
+    }
+    .magic-wand {
+      font-size: 64px;
+      animation: wandCast 0.8s ease-in-out infinite alternate;
+      filter: drop-shadow(0 0 20px #ffd700);
+    }
+    .magic-spell {
+      margin-top: 16px;
+      font-size: 24px;
+      font-weight: bold;
+      letter-spacing: 4px;
+      text-shadow: 0 0 12px #ffd700, 0 0 24px #dfba04;
+    }
+    @keyframes wandCast {
+      from { transform: rotate(-20deg) scale(0.95); }
+      to   { transform: rotate(20deg) scale(1.15); }
+    }
+    @keyframes magicFadeOut {
+      0%, 70% { opacity: 1; }
+      100%    { opacity: 0; visibility: hidden; }
+    }
+    .person-side-card {
+      position: fixed;
+      top: 120px;                 
+      right: 32px;                
+      width: 300px;               
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      text-align: center;
+      z-index: 50;
+    }
+    .person-side-card img {
+      width: 100%;
+      height: 240px;
+      object-fit: cover;          
+      border-radius: 8px;
+    }
+    .person-side-card .person-name {
+      margin-top: 8px;
+      font-weight: bold;
+      color: #2c3e50;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="container">
+    <div v-if="personCard" class="person-side-card">
+      <img :src="personCard.img" :alt="personCard.name">
+    </div>
+    <div v-if="showMagic" class="magic-overlay">
+      <div class="magic-wand">🪄✨</div>
+      <div class="magic-spell">魔法搜尋中...</div>
+    </div>
+    <div class="top-search-bar">
+      <input v-model="searchInput" @keyup.enter="searchAgain" placeholder="修改關鍵字再次搜尋...">
+      <button @click="searchAgain">搜尋</button>
+    </div>
+    <div class="header">
+      <h2>「{{ keyword }}」的搜尋結果</h2>
+      <a href="webpage.html" class="back-link">← 重新搜尋</a>
+    </div>
+    <div v-if="!isLoading && !errorMessage" class="result-count">
+      共找到 <strong>{{ books.length }}</strong> 筆資料
+    </div>
+    <div v-if="isLoading" class="status-msg">正在向資料庫查詢中...</div>
+    <div v-else-if="errorMessage" class="status-msg" style="color: red;">{{ errorMessage }}</div>
+    <div v-else-if="books.length === 0" class="status-msg">找不到與「{{ keyword }}」相關的書籍。</div>
+    <ul v-else class="book-list">
+      <li 
+        v-for="book in paginatedBooks" 
+        :key="book.source_id" 
+        class="book-card" 
+        @click="goToDetail(book.source_id)"
+      >
+        <div class="book-title">{{ book.title }}</div>
+        <div class="book-author">作者：{{ formatAuthors(book.authors) }}</div>
+      </li>
+    </ul>
+    <div v-if="!isLoading && !errorMessage && totalPages > 1" class="pagination">
+      <button class="page-btn" :disabled="currentPage === 1" @click="changePage(currentPage - 1)">
+        ← 上一頁
+      </button>
+      <span>第 {{ currentPage }} / {{ totalPages }} 頁</span>
+      <button class="page-btn" :disabled="currentPage === totalPages" @click="changePage(currentPage + 1)">
+        下一頁 →
+      </button>
+    </div>
+  </div>
+  <script>
+    const { createApp, ref,computed,onMounted } = Vue;
+    const USE_MOCK_DATA = false;
+    createApp({
+      setup() {
+        const keyword = ref('');
+        const searchInput = ref(''); 
+        const currentPage = ref(1);  
+        const pageSize = 20;
+        const books = ref([]);
+        const isLoading = ref(true);
+        const errorMessage = ref('');
+        const showMagic = ref(false);
+        const personCard = ref(null);
+        const formatAuthors = (authors) => {
+          if (!Array.isArray(authors) || authors.length === 0) return '未知';
+          return authors.map(a => a.name).join('、');
+        };
+        onMounted(async () => {
+          const params = new URLSearchParams(window.location.search);
+          const kw = params.get('keyword');
+          
+          if (!kw) {
+            errorMessage.value = '未提供搜尋關鍵字。';
+            isLoading.value = false;
+            return;
+          }
+          const lowerKw = kw.toLowerCase();
+          keyword.value = kw;
+          searchInput.value = kw;
+          if (kw.includes('哈利波特') || kw.toLowerCase().includes('harry potter')) {
+            showMagic.value = true;
+            setTimeout(() => {
+              showMagic.value = false;
+            }, 2400);
+          }
+          if (lowerKw.includes('jensen huang') || kw.includes('黃仁勳')) {
+            personCard.value = {img: 'huang.jpg' };}
+          if (USE_MOCK_DATA) {
+            books.value = Array.from({ length: 45 }, (_, i) => ({ source_id: 'id' + i, title: '測試書籍 #' + (i + 1), authors: [{ name: '測試作者' }] }))
+            isLoading.value = false;
+            return;
+          }
+          try {
+            const apiUrl = `http://127.0.0.1:8000/api/search?keyword=${encodeURIComponent(kw)}`;
+            const response = await fetch(apiUrl);
+            
+            if (!response.ok) throw new Error(`伺服器錯誤 (${response.status})`);
+            
+            books.value = await response.json();
+          } catch (error) {
+            console.error(error);
+            errorMessage.value = '無法連線到搜尋 API，請確認後端伺服器已啟動且有開啟 CORS。';
+          } finally {
+            isLoading.value = false;
+          }
+        });
+
+        const goToDetail = (sourceId) => {
+          window.location.href = `detail.html?source_id=${encodeURIComponent(sourceId)}`;
+        };
+        const totalPages = computed(() => Math.ceil(books.value.length / pageSize));
+        const paginatedBooks = computed(() => {
+          const start = (currentPage.value - 1) * pageSize;
+          return books.value.slice(start, start + pageSize);
+        });
+        const changePage = (page) => {
+          if (page >= 1 && page <= totalPages.value) {
+            currentPage.value = page;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        };
+        const searchAgain = () => {
+          const query = searchInput.value.trim();
+          if (!query) return;
+          if (query === '踩地雷' || query.toLowerCase() === 'minesweeper') {
+            window.location.href = 'minesweeper.html'; // 路徑
+            return;
+          }
+          if (query === '瑞克搖') {
+            window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank');
+          }
+          window.location.href = `results.html?keyword=${encodeURIComponent(query)}`;
+        };
+        return { keyword, searchInput, books, paginatedBooks, 
+          currentPage, totalPages, isLoading, errorMessage,showMagic,personCard,
+          formatAuthors, goToDetail, changePage, searchAgain };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

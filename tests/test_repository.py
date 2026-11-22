@@ -74,22 +74,46 @@ def test_upsert_accepts_nested_book_metadata(tmp_path: Path):
     assert result.subjects == (Subject("Nested subject"),)
 
 
-def test_book_from_detail_mapping() -> None:
-    book = Book.from_details(
-        "detail-id",
-        {
-            "題名": "資料庫系統",
-            "作者": "作者甲；作者乙",
-            "出版者": "清華出版社",
-            "出版日期": "2024",
-            "ISBN": "978-1",
-            "語言": "中文",
-            "主題": "資料庫、資訊系統",
-            "摘要": "書籍摘要",
-        },
+def test_upsert_skips_book_when_constraint_is_violated(tmp_path: Path):
+    with DatabaseConnection(tmp_path / "test.db") as db:
+        db.initialize_schema()
+
+    repo = BookRepository(db)
+    existing = Book(
+        source_id="existing-id",
+        title="Existing title",
+        cover=None,
+        publish_year=2026,
+        summary="Summary",
+        language="zh-TW",
+        isbn="duplicate-isbn",
+        publisher="Existing publisher",
+        authors=("Existing author",),
+        subjects=("Existing subject",),
+    )
+    repo.upsert(existing)
+
+    duplicate = Book(
+        source_id="duplicate-id",
+        title="Duplicate title",
+        cover=None,
+        publish_year=2026,
+        summary="Summary",
+        language="zh-TW",
+        isbn="duplicate-isbn",
+        publisher="Duplicate publisher",
+        authors=("Duplicate author",),
+        subjects=("Duplicate subject",),
     )
 
-    assert book.title == "資料庫系統"
-    assert book.authors == (Author("作者甲"), Author("作者乙"))
-    assert book.subjects == (Subject("資料庫"), Subject("資訊系統"))
-    assert book.publish_year == 2024
+    assert repo.upsert(duplicate) is False
+    with DatabaseConnection(tmp_path / "test.db") as database:
+        assert database.raw_conn is not None
+        assert database.raw_conn.execute(
+            "SELECT COUNT(*) FROM books WHERE source_id = ?",
+            ("duplicate-id",),
+        ).fetchone() == (0,)
+        assert database.raw_conn.execute(
+            "SELECT COUNT(*) FROM authors WHERE name = ?",
+            ("Duplicate author",),
+        ).fetchone() == (0,)
