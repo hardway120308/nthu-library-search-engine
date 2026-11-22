@@ -5,15 +5,13 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 <title>無標題文件</title>
 <script>
-var steplist=[];
-var stepnow;
-var playbacking;
-var audioBg= new Audio('mbg.mp3');  //宣告音效
-var audio1= new Audio('m1.mp3');  //宣告音效
-var audio2= new Audio('m2.mp3');  //宣告音效
-var audio3= new Audio('m3.mp3');  //宣告音效
-var clock1;
-var brickcolor=["rgb(255, 255, 255)","rgb(0, 0, 255)","rgb(0, 255, 0)","rgb(255, 0, 0)","rgb(255, 0, 255)","rgb(255, 255, 0)"];  //地雷數字顏色定義，依序為0 1 2 3 4 ....顆地雷要顯示的顏色
+
+let gameover = false;
+const isMine = Array(144).fill(false)
+const isRevealed = Array(144).fill(false)
+const isFlagged = Array(144).fill(false)
+const exploded = Array(144).fill(false)
+var brickcolor=["rgb(255, 255, 255)","rgb(0, 0, 255)","rgb(0, 100, 0)","rgb(255, 0, 0)","rgb(33, 0, 89)","rgb(101, 67, 33)", "rgb(0, 255, 255)", "rgb(0, 0, 0)", "rgb(85, 85, 85)"];  //地雷數字顏色定義，依序為0 1 2 3 4 ....顆地雷要顯示的顏色
 const dir = [-13, -12, -11, -1, 13, 12, 11, 1]
 document.addEventListener('contextmenu', function(e) {  //取消瀏覽器預設右鍵選單，因為要用右鍵來豎立紅旗
     e.preventDefault();
@@ -21,7 +19,7 @@ document.addEventListener('contextmenu', function(e) {  //取消瀏覽器預設�
 
 //第一題，產生12*12地磚
 window.onload = function(){
-	for(let i=0;i<144;i++ ){
+	for(let i = 0; i < 144; i++){
 		var input = document.createElement("input");
 		input.type = "button"; //宣告成按鈕
 		input.id= "button";//同名宣告，以便後續可以用button[i]去存取
@@ -33,6 +31,7 @@ window.onload = function(){
 		input.tag="";   //放炸彈用，空表示沒炸彈
 		input.style.border="0px";  //無框按鈕
 		input.style.backgroundSize ="100%"; //底圖(炸彈或紅旗)縮放與按鈕同大小
+        input.dataset.index = i;
 		
 		if ((i + Math.floor(i / 12)) % 2 == 0){
 			input.style.backgroundColor = 
@@ -64,6 +63,7 @@ window.onload = function(){
 		.display != "none"){
 			button[x].tag = '1';
 			n++;
+            isMine[x] = true;
 			//button[x].value = n;
 			//button[x].style.backgroundColor = "#FF0000";
 		}
@@ -74,7 +74,7 @@ window.onload = function(){
 function cnt_flags(index){
     let cnt = 0
     for (const delta of dir){
-        if (button[index + delta].style.backgroundImage == 'url("red.png")'){
+        if (isFlagged[index + delta]){
             cnt++;
         }
     }
@@ -85,88 +85,63 @@ function cnt_flags(index){
 function show_mines(){
 
     for (let i = 0; i < 144; i++){
-        if (button[i].tag == "1"){
-            if (button[i].style.backgroundImage != 'url("red.png")'){
-                button[i].style.backgroundImage = 'url("mine.png")'
-            }
-			//button[i].style.backgroundColor = "#FF0000";
+        if (isMine[i] && !exploded[i] && !isFlagged[i]){
+            button[i].style.backgroundImage = 'url("mine.png")';
+        }
+        if (!isMine[i] && isFlagged[i]){
+            button[i].style.backgroundColor = "#FF0000";
         }
     }
 }
 
 function update_button(index) {
-            const b = cnt_mines(index)
+    const b = cnt_mines(index)
 
-            if ((index+Math.floor(index /12))%2==0 )
-                button[index].style.backgroundColor="rgb(215, 184, 153)";
-            else
-                button[index].style.backgroundColor="rgb(229, 194, 159)";
+    if ((index+Math.floor(index /12))%2==0 )
+        button[index].style.backgroundColor="rgb(215, 184, 153)";
+    else
+        button[index].style.backgroundColor="rgb(229, 194, 159)";
 
-            button[index].style.color=brickcolor[b];//依據炸彈數配不同顏色[宣告在最前面]
-            button[index].style.boxShadow="inset 1px 1px 1px rgba(20%,20%,40%,0.5)";//下陷效果		//第二題，走90步顯示完成
-            info.innerText = parseInt(
-            info.innerText) + 1;
-            if (parseInt(info.innerText)==90){
-                info.innerText="完成";			
-                show_mines();
-            }
+    button[index].style.color=brickcolor[b];//依據炸彈數配不同顏色[宣告在最前面]
+    button[index].style.boxShadow="inset 1px 1px 1px rgba(20%,20%,40%,0.5)";//下陷效果		//第二題，走90步顯示完成
+    info.innerText = parseInt(
+    info.innerText) + 1;
+    if (parseInt(info.innerText)==90){
+        info.innerText="完成";			
+        end_game();
+    }
 
-			if (b > 0){
-				button[index].value = b;
-			}
-			
-			if ((index + Math.floor(index / 12)) % 2 == 0){
-				button[index].style.backgroundColor =
-				"rgb(215, 184, 153)";
-			}
-			
-			else{
-				button[index].style.backgroundColor = 
-				"rgb(229, 194, 159)";
-			}
-			
-			if (button[index].style.boxshadow != 
-			"inset 1px 1px 1px rgba(20%, 20%, 40%, 0.5)"){
-                /*
-				info.innerText = parseInt(
-				info.innerText) + 1;
-                */
-				if (parseInt(info.innerText) == 90){
-					info.innerText = "完成";
-				
-				}
-			}
-			
-			button[index].style.color = brickcolor[b];
-			// 地雷數不同，顏色不同
-			button[index].style.boxshadow = 
-			"inset 1px 1px 1px rgba(20%, 20%, 40%, 0.5)";
-			// 下陷效果
-			
-            /*
-            if (b == 0){
-                DFS(index)
-            }
-            */
-
-		if (!playbacking)
-			steplist.push(index);
-		
-		//info.innerText=index;
+    if (b > 0){
+        button[index].value = b;
+    }
+    
+    if ((index + Math.floor(index / 12)) % 2 == 0){
+        button[index].style.backgroundColor =
+        "rgb(215, 184, 153)";
+    }
+    
+    else{
+        button[index].style.backgroundColor = 
+        "rgb(229, 194, 159)";
+    }
+    
+    button[index].style.color = brickcolor[b];
+    
 } //end click
-//第三題，按右鍵豎立/取消地雷紅旗，紅旗的設置在標示不確定的方塊，避免錯按
+//按右鍵豎立/取消地雷紅旗，紅旗的設置在標示不確定的方塊，避免錯按
 function button_mousedown(e) {
-	if (e.button == 2 && 
-        this.style.backgroundColor != "rgb(215, 184, 153)" &&
-        this.style.backgroundColor != "rgb(229, 194, 159)"){
+    const i = parseInt(this.dataset.index);
 
-		if (this.style.backgroundImage == 'url("red.png")'){
+	if (e.button == 2 && !isRevealed[i]){
+		if (isFlagged[i]){
 			this.style.backgroundImage = '';
+            isFlagged[i] = false;
 		}
-		else
+        else{
 			this.style.backgroundImage = 'url("red.png")'
+            isFlagged[i] = true; 
+        }
 	}
-
 
 }
 
@@ -180,36 +155,45 @@ function cnt_mines(index){
 
     return cnt
 }
-//22-2-4 DFS解自動擴散
-function DFS(index)  {
-    if (button[index].style.backgroundImage ==
-    'url("red.png")')
-        return ;  //第四題，紅旗不能翻開，除非先解除
 
-    if (button[index].tag == '1'){
-        alert("boom!");
-        show_mines();
+function end_game(){
+    if (gameover){
+        return;
+    }
+
+    gameover = true;
+
+    show_mines();
+    for (let i = 0; i < 144; i++){
+        button[i].disabled = true;    
+    }
+
+}
+
+function DFS(index)  {
+    if (isFlagged[index])
+        return ;  //紅旗不能翻開，除非先解除
+
+    if (isMine[index]){
+        exploded[index] = true;
+        end_game();
         button[index].style.backgroundImage = 
         'url("bomb.png")';
     }
 
-    else if (button[index].style.backgroundColor == "rgb(215, 184, 153)"
-          || button[index].style.backgroundColor == "rgb(229, 194, 159)"){
-
-        const cnt = cnt_flags(index)
+    else if (isRevealed[index]){
+        const cnt = cnt_flags(index);
         if (button[index].value == cnt){
             for (const delta of dir){
-                if ((button[index + delta].style.backgroundColor == "rgb(162, 209, 73)" ||
-                    button[index + delta].style.backgroundColor == "rgb(191, 225, 125)") &&
-                    button[index + delta].style.backgroundImage != 'url("red.png")'){
-
-                    button[index + delta].click()
+                if (!isRevealed[index + delta] && !isFlagged[index + delta]){
+                    button[index + delta].click();
                 }
             }
         }
     }
 	else if (button[index].style.display!="none" && button[index].style.boxShadow=="") {
-        update_button(index)
+        update_button(index);
+        isRevealed[index] = true;
         const b = cnt_mines(index)
 		if (b==0) {  //若採到0的位置則向外擴散，直到非0
             for (const delta of dir){
@@ -220,47 +204,19 @@ function DFS(index)  {
 	}//end of display=none
 }//end of function
 
-/*
-//22-2-3playback
-function playback() {  
-	for(var i=0;i<144;i++ ){  //先蓋上所有磚塊
-		button[i].value=" ";
-		button[i].style.boxShadow="";
-		if ((i+Math.floor(i /12))%2==0 )  //馬賽克磚
-			button[i].style.backgroundColor="rgb(162, 209, 73)";
-		else
-			button[i].style.backgroundColor="rgb(191, 225, 125)";
-	}
-	info.innerText=	0;  //重設參數，開始回放
-	stepnow=0;  //紀錄電腦回放步數
-	playbacking=true;
-	clock1 = setInterval(function(){clock1_tick()},500); //開啟時鐘每0.5秒走一步
-}
-function clock1_tick() {
-	if (stepnow < steplist.length){
-		button[steplist[stepnow]].click();
-		stepnow++
-	}
-	else{
-		playbacking = false;
-		clearInterval(clock1);
-	}
-}
-*/
 </script>
 </head>
 <body>
 <table border="0" cellspacing="0" cellpadding="0">
   <tr>
-    <td bgcolor="#44551f"><span style="font-size:60px; color:#ffffff">踩地雷<img src="p1.jpg" width="107" height="107" align="absmiddle" /> <img src="p2.jpg" width="107" height="107" align="absmiddle" /><img src="p3.png" width="44" height="45" /></span> <img src="p4.png" width="35" height="33" align="bottom" onclick="music();" /></td>
+    <td bgcolor="#44551f"><span style="font-size:60px; color:#ffffff">踩地雷</td>
   </tr>
   <tr>
     <td><div id="form1"></div></td>
   </tr>
 </table>
 <p>
-  <label id="info">aaa</label>
-  
+  <label id="info"></label>
 </p>
 <p>&nbsp;</p>
 
