@@ -1,0 +1,227 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!-- 此程式模板來自師大附中林俊卿老師開設的多元選修課程：手把手教你如何寫Google小恐龍 -->
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>無標題文件</title>
+<script>
+
+let gameover = false;
+const isMine = Array(144).fill(false)
+const isRevealed = Array(144).fill(false)
+const isFlagged = Array(144).fill(false)
+const exploded = Array(144).fill(false)
+var brickcolor=["rgb(255, 255, 255)","rgb(0, 0, 255)","rgb(0, 100, 0)","rgb(255, 0, 0)","rgb(33, 0, 89)","rgb(101, 67, 33)", "rgb(0, 255, 255)", "rgb(0, 0, 0)", "rgb(85, 85, 85)"];  //地雷數字顏色定義，依序為0 1 2 3 4 ....顆地雷要顯示的顏色
+const dir = [-13, -12, -11, -1, 13, 12, 11, 1]
+document.addEventListener('contextmenu', function(e) {  //取消瀏覽器預設右鍵選單，因為要用右鍵來豎立紅旗
+    e.preventDefault();
+});
+
+//第一題，產生12*12地磚
+window.onload = function(){
+	for(let i = 0; i < 144; i++){
+		var input = document.createElement("input");
+		input.type = "button"; //宣告成按鈕
+		input.id= "button";//同名宣告，以便後續可以用button[i]去存取
+		input.style.width="50px";
+		input.style.height="50px";
+		input.style.fontSize="32px";
+		input.style.fontWeight="bold";  
+		input.value=" ";  //要有一個空格，不然格子會歪掉
+		input.tag="";   //放炸彈用，空表示沒炸彈
+		input.style.border="0px";  //無框按鈕
+		input.style.backgroundSize ="100%"; //底圖(炸彈或紅旗)縮放與按鈕同大小
+        input.dataset.index = i;
+		
+		if ((i + Math.floor(i / 12)) % 2 == 0){
+			input.style.backgroundColor = 
+			"rgb(162, 209, 73)";
+		}
+		else{
+			input.style.backgroundColor = 
+			"rgb(191, 225, 125)";
+		}
+		
+        input.onclick = () => DFS(i);
+		input.onmousedown = button_mousedown; //右鍵
+		document.getElementById("form1").appendChild(input);
+		if (i <= 11 || i >= 132 || i % 12 == 11 ||
+		 i % 12 == 0)
+		 	input.style.display = "none";
+
+		if (i % 12 == 11){
+			document.getElementById("form1")
+			.appendChild(document.createElement("br"));
+		}
+
+
+	}
+	n = 0;
+	do{
+		const x = Math.floor(Math.random() * 144);
+		if (button[x].tag == '' && button[x].style
+		.display != "none"){
+			button[x].tag = '1';
+			n++;
+            isMine[x] = true;
+			//button[x].value = n;
+			//button[x].style.backgroundColor = "#FF0000";
+		}
+	}while (n < 10);
+	info.innerText = 0;
+}
+
+function cnt_flags(index){
+    let cnt = 0
+    for (const delta of dir){
+        if (isFlagged[index + delta]){
+            cnt++;
+        }
+    }
+
+    return cnt
+}
+
+function show_mines(){
+
+    for (let i = 0; i < 144; i++){
+        if (isMine[i] && !exploded[i] && !isFlagged[i]){
+            button[i].style.backgroundImage = 'url("mine.png")';
+        }
+        if (!isMine[i] && isFlagged[i]){
+            button[i].style.backgroundColor = "#FF0000";
+        }
+    }
+}
+
+function update_button(index) {
+    const b = cnt_mines(index)
+
+    if ((index+Math.floor(index /12))%2==0 )
+        button[index].style.backgroundColor="rgb(215, 184, 153)";
+    else
+        button[index].style.backgroundColor="rgb(229, 194, 159)";
+
+    button[index].style.color=brickcolor[b];//依據炸彈數配不同顏色[宣告在最前面]
+    button[index].style.boxShadow="inset 1px 1px 1px rgba(20%,20%,40%,0.5)";//下陷效果		//第二題，走90步顯示完成
+    info.innerText = parseInt(
+    info.innerText) + 1;
+    if (parseInt(info.innerText)==90){
+        info.innerText="完成";			
+        end_game();
+    }
+
+    if (b > 0){
+        button[index].value = b;
+    }
+    
+    if ((index + Math.floor(index / 12)) % 2 == 0){
+        button[index].style.backgroundColor =
+        "rgb(215, 184, 153)";
+    }
+    
+    else{
+        button[index].style.backgroundColor = 
+        "rgb(229, 194, 159)";
+    }
+    
+    button[index].style.color = brickcolor[b];
+    
+} //end click
+//按右鍵豎立/取消地雷紅旗，紅旗的設置在標示不確定的方塊，避免錯按
+function button_mousedown(e) {
+    const i = parseInt(this.dataset.index);
+
+	if (e.button == 2 && !isRevealed[i]){
+		if (isFlagged[i]){
+			this.style.backgroundImage = '';
+            isFlagged[i] = false;
+		}
+        else{
+			this.style.backgroundImage = 'url("red.png")'
+            isFlagged[i] = true; 
+        }
+	}
+
+}
+
+function cnt_mines(index){
+    let cnt = 0;
+    for (const delta of dir){
+        if (button[index + delta].tag == "1"){
+            cnt++;
+        }
+    }
+
+    return cnt
+}
+
+function end_game(){
+    if (gameover){
+        return;
+    }
+
+    gameover = true;
+
+    show_mines();
+    for (let i = 0; i < 144; i++){
+        button[i].disabled = true;    
+    }
+
+}
+
+function DFS(index)  {
+    if (isFlagged[index])
+        return ;  //紅旗不能翻開，除非先解除
+
+    if (isMine[index]){
+        exploded[index] = true;
+        end_game();
+        button[index].style.backgroundImage = 
+        'url("bomb.png")';
+    }
+
+    else if (isRevealed[index]){
+        const cnt = cnt_flags(index);
+        if (button[index].value == cnt){
+            for (const delta of dir){
+                if (!isRevealed[index + delta] && !isFlagged[index + delta]){
+                    button[index + delta].click();
+                }
+            }
+        }
+    }
+	else if (button[index].style.display!="none" && button[index].style.boxShadow=="") {
+        update_button(index);
+        isRevealed[index] = true;
+        const b = cnt_mines(index)
+		if (b==0) {  //若採到0的位置則向外擴散，直到非0
+            for (const delta of dir){
+                DFS(index + delta);
+            }
+
+		}//end b==0	
+	}//end of display=none
+}//end of function
+
+</script>
+</head>
+<body>
+<table border="0" cellspacing="0" cellpadding="0">
+  <tr>
+    <td bgcolor="#44551f"><span style="font-size:60px; color:#ffffff">踩地雷</td>
+  </tr>
+  <tr>
+    <td><div id="form1"></div></td>
+  </tr>
+</table>
+<p>
+  <label id="info"></label>
+</p>
+<p>&nbsp;</p>
+
+</body>
+</html>
+
+
+
