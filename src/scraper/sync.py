@@ -93,7 +93,7 @@ class SQLiteBookSynchronizer:
     def __init__(self, database_path: str | Path) -> None:
         self.database = DatabaseConnection(database_path)
 
-    def sync(self, book: Book) -> None:
+    def sync(self, book: Book) -> bool:
         with self.database as database:
             database.initialize_schema()
-        BookRepository(self.database).upsert(book)
+        return BookRepository(self.database).upsert(book)

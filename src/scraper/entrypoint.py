@@ -125,7 +125,9 @@ async def update_book_details(
                 Logger.warning("Skipping book %s: unable to fetch details (%s)", source_id, error)
                 continue
 
-            book_synchronizer.sync(book)
+            if not book_synchronizer.sync(book):
+                Logger.warning("Skipping book %s: database constraint violation.", source_id)
+                continue
             updated += 1
             Logger.info("Updated book details for %s.", source_id)
     finally:

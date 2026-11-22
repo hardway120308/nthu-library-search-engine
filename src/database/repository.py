@@ -157,45 +157,54 @@ class BookRepository:
 
         cur.execute(cmd, (book_id, subject_id))
 
-    def upsert(self, new_book: Book) -> None:
+    def upsert(self, new_book: Book) -> bool:
         """
         Upsert one book and all of its nested metadata.
+
+        Return False when a database constraint prevents this book from being
+        persisted. The transaction is rolled back so partial metadata is not
+        retained.
         """
-        with self.db as conn, conn.transaction() as cur:
-            author_ids: list[int] = []
-            for author in new_book.authors:
-                author_ids.append(self.upsert_author(cur, author))
+        try:
+            with self.db as conn, conn.transaction() as cur:
+                author_ids: list[int] = []
+                for author in new_book.authors:
+                    author_ids.append(self.upsert_author(cur, author))
 
-            publisher_id = self.upsert_publisher(cur, new_book.publisher)
+                publisher_id = self.upsert_publisher(cur, new_book.publisher)
 
-            subject_ids: list[int] = []
-            for subject in new_book.subjects:
-                subject_ids.append(self.upsert_subject(cur, subject))
+                subject_ids: list[int] = []
+                for subject in new_book.subjects:
+                    subject_ids.append(self.upsert_subject(cur, subject))
 
-            book_id = self.upsert_book_table(
-                cur,
-                new_book.source_id,
-                new_book.title,
-                new_book.cover,
-                new_book.publish_year,
-                new_book.summary,
-                new_book.language,
-                new_book.isbn,
-                publisher_id,
-            )
+                book_id = self.upsert_book_table(
+                    cur,
+                    new_book.source_id,
+                    new_book.title,
+                    new_book.cover,
+                    new_book.publish_year,
+                    new_book.summary,
+                    new_book.language,
+                    new_book.isbn,
+                    publisher_id,
+                )
 
-            self.delete_book_authors_join_table_rows(cur, book_id, author_ids)
-            self.delete_book_subjects_join_table_rows(cur, book_id, subject_ids)
+                self.delete_book_authors_join_table_rows(cur, book_id, author_ids)
+                self.delete_book_subjects_join_table_rows(cur, book_id, subject_ids)
 
-            for author_id in author_ids:
-                self.upsert_book_authors_join_table(cur, book_id, author_id)
+                for author_id in author_ids:
+                    self.upsert_book_authors_join_table(cur, book_id, author_id)
 
-            for subject_id in subject_ids:
-                self.upsert_book_subjects_join_table(cur, book_id, subject_id)
+                for subject_id in subject_ids:
+                    self.upsert_book_subjects_join_table(cur, book_id, subject_id)
+        except sqlite3.IntegrityError:
+            return False
 
-    def upsert_book(self, new_book: Book) -> None:
+        return True
+
+    def upsert_book(self, new_book: Book) -> bool:
         """Backward-compatible alias for :meth:`upsert`."""
-        self.upsert(new_book)
+        return self.upsert(new_book)
 
     def upsert_book_ids(self, source_ids: list[str]) -> None:
         """Insert source IDs as temporary books until details are fetched."""
