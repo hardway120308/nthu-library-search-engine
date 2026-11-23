@@ -52,9 +52,7 @@ class BookSearchService:
             if isinstance(book.publisher, Publisher)
             else book.publisher
         )
-        return (
-            f"{book.title} {book.summary} {authors} {publisher} {subjects} {book.isbn}"
-        )
+        return f"{book.title} {book.language} {book.summary} {authors} {publisher} {subjects} {book.isbn}"
 
     def search(
         self,
