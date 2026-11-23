@@ -57,6 +57,7 @@ Search uses the inverted index, TF-IDF, and cosine similarity ranking:
 uv run nthu-library-search-engine search \
   --database data/library.db \
   --limit 10 \
+  --threshold 0.5 \
   "library"
 ```
 

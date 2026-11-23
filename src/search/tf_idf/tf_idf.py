@@ -72,16 +72,24 @@ class TFIDF:
         return numerator / (left_norm * right_norm)
 
     def search(
-        self, query: list[str], limit: int | None = None
+        self,
+        query: list[str],
+        limit: int | None = None,
+        threshold: float | None = None,
     ) -> list[tuple[int, float]]:
         """Rank documents by their cosine similarity to a tokenized query.
 
         @param query: A list of tokens representing the search query.
         @param limit: If provided, return at most this many results. Must be non-negative.
+        @param threshold: If provided, only return scores greater than or equal to this
+            value. Must be between 0.0 and 1.0.
 
         Results contain ``(document_index, score)`` pairs ordered by descending
         score. Documents with a zero score are omitted.
         """
+        if threshold is not None and not 0.0 <= threshold <= 1.0:
+            raise ValueError("threshold must be between 0.0 and 1.0")
+
         if len(self.tfidf) != len(self.documents):
             self.fit_transform()
 
@@ -90,7 +98,12 @@ class TFIDF:
             (index, self.cosine_similarity(query_vector, document_vector))
             for index, document_vector in enumerate(self.tfidf)
         ]
-        scored = [(index, score) for index, score in scored if score > 0]
+        minimum_score = threshold if threshold is not None else 0.0
+        scored = [
+            (index, score)
+            for index, score in scored
+            if score >= minimum_score and score > 0
+        ]
         scored.sort(key=lambda result: (-result[1], result[0]))
 
         if limit is not None:

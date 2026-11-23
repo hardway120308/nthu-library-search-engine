@@ -40,8 +40,16 @@ class SearchEngine:
         tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
         return tokenizer
 
-    def search(self, keyword: str, limit: int | None = None) -> list[tuple[int, float]]:
+    def search(
+        self,
+        keyword: str,
+        limit: int | None = None,
+        threshold: float | None = None,
+    ) -> list[tuple[int, float]]:
         """Return matching document indexes and cosine scores."""
+        if threshold is not None and not 0.0 <= threshold <= 1.0:
+            raise ValueError("threshold must be between 0.0 and 1.0")
+
         query_tokens = self.tokenizer.tokenize(keyword)
         if not query_tokens:
             raise EmptyKeywordsError("keywords must not be empty")
@@ -51,7 +59,7 @@ class SearchEngine:
             return []
 
         candidate_indexes = {int(document_id) for document_id in candidate_ids}
-        ranked = self.tfidf.search(query_tokens)
+        ranked = self.tfidf.search(query_tokens, threshold=threshold)
         results = [
             (document_index, score)
             for document_index, score in ranked
