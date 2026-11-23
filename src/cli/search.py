@@ -37,6 +37,12 @@ def add_search_command(subparsers: argparse._SubParsersAction) -> None:
         help="maximum number of results to print (default: 10)",
     )
     search_parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="minimum cosine similarity score between 0.0 and 1.0",
+    )
+    search_parser.add_argument(
         "--tokenizer-vocabulary",
         type=Path,
         default=Path("data/tokenizer/cassotis_tc.txt"),
@@ -51,7 +57,11 @@ def run_search_command(arguments: argparse.Namespace) -> int:
         tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
         repository = BookRepository(DatabaseConnection(arguments.database))
         service = BookSearchService(repository, tokenizer)
-        results = service.search(arguments.query, limit=arguments.limit)
+        results = service.search(
+            arguments.query,
+            limit=arguments.limit,
+            threshold=arguments.threshold,
+        )
     except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
         Logger.error("Search failed: %s", error)
         return 1

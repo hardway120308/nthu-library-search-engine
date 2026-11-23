@@ -52,23 +52,27 @@ class BookSearchService:
             if isinstance(book.publisher, Publisher)
             else book.publisher
         )
-        return (
-            f"{book.title} {book.summary} {authors} {publisher} {subjects} {book.isbn}"
-        )
+        return f"{book.title} {book.language} {book.summary} {authors} {publisher} {subjects} {book.isbn}"
 
     def search(
         self,
         query: str,
         limit: int | None = None,
+        threshold: float | None = None,
     ) -> list[SearchResult]:
         """
         Return books ranked by cosine similarity.
 
         @param query: The search query.
         @param limit: The maximum number of results to return.
+        @param threshold: The optional minimum cosine similarity score.
         @return: A list of search results.
         """
         return [
             SearchResult(book=self.books[document_index], score=score)
-            for document_index, score in self.search_engine.search(query, limit=limit)
+            for document_index, score in self.search_engine.search(
+                query,
+                limit=limit,
+                threshold=threshold,
+            )
         ]

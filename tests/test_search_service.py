@@ -77,6 +77,8 @@ def test_book_search_service_searches_database_books_and_returns_scores(
     assert results[0].score > 0
     assert repository.find_all_books_calls == 1
 
+    assert service.search("database systems", threshold=1.0) == []
+
     service.search("python")
     assert repository.find_all_books_calls == 1
 

@@ -1,6 +1,6 @@
 """FastAPI route template."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from api.schemas import DetailedBookResponse, ShortBookResponse
 from database.connection import DatabaseConnection
@@ -36,14 +36,17 @@ def get_search_service():
     raise NotImplementedError
 
 
-def search_books(keyword: str):
+def search_books(
+    keyword: str,
+    threshold: float | None = Query(default=None, ge=0.0, le=1.0),
+):
 
     vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
     tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
     conn = DatabaseConnection("data/library.db")
     repo = BookRepository(conn)
     service = BookSearchService(repo, tokenizer)
-    results = service.search(keyword)
+    results = service.search(keyword, threshold=threshold)
     books = [res.book for res in results]
 
     return books
