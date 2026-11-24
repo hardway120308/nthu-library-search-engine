@@ -131,6 +131,15 @@ class BookRepository:
         inputs = (book_id,) + tuple(subject_ids)
         cur.execute(cmd, inputs)
 
+    def delete_book(self, source_id: str) -> bool:
+        """
+        delete a book and all of its nested metadata.
+        """
+        with self.db as conn, conn.transaction() as cur:
+            cmd = "DELETE FROM books WHERE source_id = ?"
+            cur.execute(cmd, (source_id,))
+        return cur.rowcount > 0
+
     def upsert_book_authors_join_table(
         self, cur: sqlite3.Cursor, book_id: int, author_id: int
     ):

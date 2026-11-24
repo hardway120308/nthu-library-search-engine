@@ -1,5 +1,6 @@
 """Persistence interfaces for data returned by scraper fetchers."""
 
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from pathlib import Path
@@ -7,6 +8,8 @@ from pathlib import Path
 from database.connection import DatabaseConnection
 from database.models import Book
 from database.repository import BookRepository
+
+Logger = logging.getLogger(__name__)
 
 
 def _unique_book_ids(book_ids: Iterable[object]) -> list[str]:
@@ -96,4 +99,13 @@ class SQLiteBookSynchronizer:
     def sync(self, book: Book) -> bool:
         with self.database as database:
             database.initialize_schema()
-        return BookRepository(self.database).upsert(book)
+        if BookRepository(self.database).upsert(book):
+            return True
+        else:
+            # Remove this book since it has violated the unique constraint on fields
+            Logger.warning(
+                "Book %s violated constraints. Deleting it.",
+                book.source_id,
+            )
+            BookRepository(self.database).delete_book(book.source_id)
+            return False
