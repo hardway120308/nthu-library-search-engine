@@ -47,27 +47,31 @@ class SearchEngine:
         threshold: float | None = None,
     ) -> list[tuple[int, float]]:
         """Return matching document indexes and cosine scores."""
-        if threshold is not None and not 0.0 <= threshold <= 1.0:
-            raise ValueError("threshold must be between 0.0 and 1.0")
+        results = []
+        try:
+            if threshold is not None and not 0.0 <= threshold <= 1.0:
+                raise ValueError("threshold must be between 0.0 and 1.0")
 
-        query_tokens = self.tokenizer.tokenize(keyword)
-        if not query_tokens:
-            raise EmptyKeywordsError("keywords must not be empty")
+            query_tokens = self.tokenizer.tokenize(keyword)
+            if not query_tokens:
+                raise EmptyKeywordsError("keywords must not be empty")
 
-        candidate_ids = self.index.search(query_tokens)
-        if not candidate_ids:
-            return []
+            candidate_ids = self.index.search(query_tokens)
+            if not candidate_ids:
+                return []
 
-        candidate_indexes = {int(document_id) for document_id in candidate_ids}
-        ranked = self.tfidf.search(query_tokens, threshold=threshold)
-        results = [
-            (document_index, score)
-            for document_index, score in ranked
-            if document_index in candidate_indexes
-        ]
+            candidate_indexes = {int(document_id) for document_id in candidate_ids}
+            ranked = self.tfidf.search(query_tokens, threshold=threshold)
+            results = [
+                (document_index, score)
+                for document_index, score in ranked
+                if document_index in candidate_indexes
+            ]
 
-        if limit is not None:
-            if limit < 0:
-                raise ValueError("limit must be non-negative")
-            return results[:limit]
+            if limit is not None:
+                if limit < 0:
+                    raise ValueError("limit must be non-negative")
+                return results[:limit]
+        except EmptyKeywordsError:
+            pass
         return results
