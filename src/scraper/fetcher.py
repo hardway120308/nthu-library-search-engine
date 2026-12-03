@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from typing import TypeVar, cast
 from urllib.parse import quote
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from scraper import WebClient
@@ -53,10 +54,14 @@ class Fetcher:
         for attempt in range(self.max_retries + 1):
             try:
                 return await operation()
-            except TIMEOUT_EXCEPTIONS:
+            except (PlaywrightError, TimeoutError) as error:
+                if not isinstance(error, TIMEOUT_EXCEPTIONS) and (
+                    "execution context was destroyed" not in str(error).casefold()
+                ):
+                    raise
                 if attempt == self.max_retries:
                     Logger.error(
-                        "Operation '%s' timed out after %d attempt(s)",
+                        "Operation '%s' failed after %d attempt(s)",
                         operation_name,
                         attempt + 1,
                     )
@@ -64,7 +69,7 @@ class Fetcher:
 
                 delay = self.retry_delay * (self.backoff_factor**attempt)
                 Logger.warning(
-                    "Operation '%s' timed out; retrying attempt %d/%d in %.2f seconds",
+                    "Operation '%s' failed; retrying attempt %d/%d in %.2f seconds",
                     operation_name,
                     attempt + 2,
                     self.max_retries + 1,
@@ -230,7 +235,7 @@ class SearchListFetcher(Fetcher):
 
         async def operation() -> None:
             await self._visit(self.build_url(keyword))
-            await self._scroll_to_bottom_once()
+            await self._scroll_to_bottom()
             await self._change_results_count_per_page_once()
 
         await self._run_with_retry(operation, operation_name="search.visit")
@@ -263,7 +268,7 @@ class SearchListFetcher(Fetcher):
     async def _next_page_once(self) -> None:
         button = self.client.page.locator("div.counter-next > a").first
         await button.click()
-        await self._scroll_to_bottom_once()
+        await self._scroll_to_bottom()
 
     async def get_results(self) -> list[str]:
         """Get search results from the current page"""

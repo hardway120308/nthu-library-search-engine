@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 from collections.abc import Awaitable, Callable
 from typing import cast
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from scraper import WebClient
@@ -49,6 +52,44 @@ class ClickFailClient(FakeClient):
     def __init__(self) -> None:
         super().__init__()
         self.page = ClickFailPage()
+
+
+class NavigationDuringScrollLocator:
+    def __init__(self, page: NavigationDuringScrollPage) -> None:
+        self.page = page
+
+    @property
+    def first(self) -> NavigationDuringScrollLocator:
+        return self
+
+    async def click(self) -> None:
+        self.page.click_count += 1
+
+
+class NavigationDuringScrollPage(FakePage):
+    def __init__(self) -> None:
+        super().__init__()
+        self.evaluate_calls = 0
+        self.click_count = 0
+
+    def locator(self, selector: str) -> NavigationDuringScrollLocator:
+        assert selector == "div.counter-next > a"
+        return NavigationDuringScrollLocator(self)
+
+    async def evaluate(self, expression: str) -> object:
+        self.evaluate_calls += 1
+        if self.evaluate_calls == 1:
+            raise PlaywrightError(
+                "Execution context was destroyed, most likely because of a navigation."
+            )
+        if "window.scrollBy" in expression:
+            return None
+        if "root.scrollTop +" in expression:
+            return True
+        return {"height": 100, "resultCount": 0, "loading": False}
+
+    async def wait_for_timeout(self, timeout: int) -> None:
+        assert timeout > 0
 
 
 def test_search_url_contains_encoded_keyword() -> None:
@@ -138,3 +179,15 @@ async def test_next_page_returns_false_when_button_cannot_be_clicked() -> None:
     fetcher = SearchListFetcher(client)
 
     assert await fetcher.next_page() is False
+
+
+@pytest.mark.asyncio
+async def test_next_page_retries_scroll_after_navigation_without_clicking_twice() -> None:
+    page = NavigationDuringScrollPage()
+    client = FakeClient()
+    client.page = page
+    fetcher = SearchListFetcher(cast(WebClient, client), retry_delay=0)
+
+    assert await fetcher.next_page() is True
+    assert page.click_count == 1
+    assert page.evaluate_calls > 1
