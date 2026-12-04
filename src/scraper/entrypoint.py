@@ -234,15 +234,26 @@ async def update_book_details(
                 await fetcher.visit()
                 details = await fetcher.get_details()
                 if not details:
-                    Logger.warning("Skipping book %s: detail page returned no data.", source_id)
+                    Logger.warning(
+                        "Skipping book %s: detail page returned no data.", source_id
+                    )
                     continue
                 book = parse_book_details(source_id, details)
-            except (PlaywrightError, PlaywrightTimeoutError, TimeoutError, ValueError) as error:
-                Logger.warning("Skipping book %s: unable to fetch details (%s)", source_id, error)
+            except (
+                PlaywrightError,
+                PlaywrightTimeoutError,
+                TimeoutError,
+                ValueError,
+            ) as error:
+                Logger.warning(
+                    "Skipping book %s: unable to fetch details (%s)", source_id, error
+                )
                 continue
 
             if not book_synchronizer.sync(book):
-                Logger.warning("Skipping book %s: database constraint violation.", source_id)
+                Logger.warning(
+                    "Skipping book %s: database constraint violation.", source_id
+                )
                 continue
             updated += 1
             Logger.info("Updated book details for %s.", source_id)
