@@ -84,9 +84,7 @@ class _KeywordQueue:
         if keyword_key in self._queued_keys:
             return
         if len(self._pending) >= self._limit:
-            raise ValueError(
-                "number of seed keywords exceeds the keyword queue limit"
-            )
+            raise ValueError("number of seed keywords exceeds the keyword queue limit")
         self._pending.append(keyword)
         self._queued_keys.add(keyword_key)
 

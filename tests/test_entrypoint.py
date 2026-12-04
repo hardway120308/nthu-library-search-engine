@@ -255,13 +255,9 @@ async def test_auto_keyword_queue_limit_skips_overflow_and_accepts_terms_after_d
     ]
     messages = [record.getMessage() for record in caplog.records]
     assert (
-        "Skipping derived keyword '圖書館': pending queue reached limit 2."
-        in messages
+        "Skipping derived keyword '圖書館': pending queue reached limit 2." in messages
     )
-    assert (
-        "Skipping derived keyword '借閱': pending queue reached limit 2."
-        in messages
-    )
+    assert "Skipping derived keyword '借閱': pending queue reached limit 2." in messages
     assert "Added crawl keyword '借閱' to the pending queue." in messages
 
 

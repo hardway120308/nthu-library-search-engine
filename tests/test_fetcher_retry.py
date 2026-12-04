@@ -83,9 +83,7 @@ class SearchResultsPage(FakePage):
 
     def locator(self, selector: str) -> ResultLinksLocator:
         assert selector == 'h3.item-title a[href*="docid="]'
-        return ResultLinksLocator(
-            [link for link in self.links if link.is_title]
-        )
+        return ResultLinksLocator([link for link in self.links if link.is_title])
 
 
 class ClickFailLocator:
@@ -222,8 +220,7 @@ class DummyFetcher(Fetcher):
 
 
 @pytest.mark.asyncio
-async def test_retry_repeats_timeout_until_operation_succeeds(
-) -> None:
+async def test_retry_repeats_timeout_until_operation_succeeds() -> None:
     client = FakeClient()
     client.page.timeout_calls = 2
     fetcher = DummyFetcher(client, max_retries=2, retry_delay=0)
@@ -234,8 +231,7 @@ async def test_retry_repeats_timeout_until_operation_succeeds(
 
 
 @pytest.mark.asyncio
-async def test_retry_raises_timeout_after_max_retries(
-) -> None:
+async def test_retry_raises_timeout_after_max_retries() -> None:
     client = FakeClient()
     client.page.timeout_calls = 2
     fetcher = DummyFetcher(client, max_retries=1, retry_delay=0)
@@ -270,7 +266,9 @@ async def test_next_page_returns_false_when_button_cannot_be_clicked() -> None:
 
 
 @pytest.mark.asyncio
-async def test_next_page_retries_scroll_after_navigation_without_clicking_twice() -> None:
+async def test_next_page_retries_scroll_after_navigation_without_clicking_twice() -> (
+    None
+):
     page = NavigationDuringScrollPage()
     client = FakeClient()
     client.page = page

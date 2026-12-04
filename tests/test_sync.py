@@ -106,5 +106,3 @@ def test_sqlite_book_synchronizer_updates_book_details(tmp_path: Path) -> None:
 
     assert row == ("Updated title", "isbn-1")
     assert authors == [("Author",)]
-
-
