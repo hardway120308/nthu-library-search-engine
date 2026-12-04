@@ -8,7 +8,12 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from scraper import WebClient
-from scraper.fetcher import BookDetailFetcher, Fetcher, SearchListFetcher
+from scraper.fetcher import (
+    BookDetailFetcher,
+    Fetcher,
+    SearchListFetcher,
+    SearchResult,
+)
 
 
 class FakePage:
@@ -31,6 +36,55 @@ class FakePage:
 class FakeClient:
     def __init__(self) -> None:
         self.page = FakePage()
+
+
+class ResultLink:
+    def __init__(
+        self,
+        href: str,
+        text: str = "",
+        *,
+        aria_label: str | None = None,
+        title: str | None = None,
+        is_title: bool = True,
+    ) -> None:
+        self.attributes = {
+            "href": href,
+            "aria-label": aria_label,
+            "title": title,
+        }
+        self.text = text
+        self.is_title = is_title
+
+    async def get_attribute(self, name: str) -> str | None:
+        return self.attributes[name]
+
+    async def inner_text(self) -> str:
+        return self.text
+
+
+class ResultLinksLocator:
+    def __init__(self, links: list[ResultLink]) -> None:
+        self.links = links
+
+    async def all(self) -> list[ResultLink]:
+        return self.links
+
+
+class SearchResultsPage(FakePage):
+    def __init__(self, links: list[ResultLink]) -> None:
+        super().__init__()
+        self.links = links
+
+    async def wait_for_selector(self, selector: str, timeout: int) -> None:
+        assert selector == "div#searchResultsContainer"
+        assert timeout == 10000
+
+    def locator(self, selector: str) -> ResultLinksLocator:
+        assert selector == 'h3.item-title a[href*="docid="]'
+        return ResultLinksLocator(
+            [link for link in self.links if link.is_title]
+        )
 
 
 class ClickFailLocator:
@@ -97,6 +151,35 @@ def test_search_url_contains_encoded_keyword() -> None:
 
     assert "query=any,contains,%E6%A9%9F%E5%99%A8%E5%AD%B8%E7%BF%92%20%26%20AI" in url
     assert "query=any,contains,1" not in url
+
+
+@pytest.mark.asyncio
+async def test_search_results_include_titles_and_deduplicate_book_links() -> None:
+    client = FakeClient()
+    client.page = SearchResultsPage(
+        [
+            ResultLink(
+                "https://example.test?docid=alma1",
+                aria_label="圖像 1",
+                is_title=False,
+            ),
+            ResultLink(
+                "https://example.test?docid=alma1",
+                "清華大學",
+            ),
+            ResultLink("https://example.test?docid=alma1", "其他標題"),
+            ResultLink("https://example.test?docid=alma2", title="第二本書"),
+            ResultLink("https://example.test?docid=other-1"),
+        ]
+    )
+    fetcher = SearchListFetcher(cast(WebClient, client))
+
+    results = await fetcher.get_results()
+
+    assert results == [
+        SearchResult("alma1", "清華大學"),
+        SearchResult("alma2", "第二本書"),
+    ]
 
 
 def test_search_and_detail_fetchers_retry_five_attempts_by_default() -> None:

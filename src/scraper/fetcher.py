@@ -1,8 +1,9 @@
 import asyncio
 import logging
 import re
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import TypeVar, cast
 from urllib.parse import quote
 
@@ -189,7 +190,34 @@ class Fetcher:
         await self.client.page.wait_for_selector(selector, timeout=timeout)
 
 
-class SearchListFetcher(Fetcher):
+@dataclass(frozen=True)
+class SearchResult:
+    """A book found on a search result page."""
+
+    source_id: str
+    title: str | None
+
+
+class KeywordSearchFetcher(ABC):
+    """Common interface for paginated searches by keyword."""
+
+    @abstractmethod
+    async def visit(self, keyword: str) -> None:
+        """Open the first result page for a keyword."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_results(self) -> list[SearchResult]:
+        """Return the books on the current result page."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def next_page(self) -> bool:
+        """Advance to the next page, if one is available."""
+        raise NotImplementedError
+
+
+class SearchListFetcher(Fetcher, KeywordSearchFetcher):
     """Fetch paginated search results for a keyword."""
 
     SEARCH_URL = (
@@ -270,25 +298,37 @@ class SearchListFetcher(Fetcher):
         await button.click()
         await self._scroll_to_bottom()
 
-    async def get_results(self) -> list[str]:
-        """Get search results from the current page"""
+    async def get_results(self) -> list[SearchResult]:
+        """Get book IDs and titles from the current search result page."""
 
-        async def operation() -> list[str]:
+        async def operation() -> list[SearchResult]:
             await self._wait_for_selector_once("div#searchResultsContainer", 10000)
-            link_elements = await self.client.page.locator("a").all()
-            results: list[str] = []
+            link_elements = await self.client.page.locator(
+                'h3.item-title a[href*="docid="]'
+            ).all()
+            results: dict[str, str | None] = {}
             for link in link_elements:
                 href = await link.get_attribute("href")
-                if href and "docid" in href:
-                    match = re.search(r"docid=([^&]+)", href)
-                    if match:
-                        source_id = match.group(1)
-                        if "alma" in source_id.strip().casefold():
-                            results.append(source_id)
-                    else:
-                        Logger.error(f"Could not find docid in href: {href}")
-                        raise ValueError(f"Could not find docid in href: {href}")
-            return results
+                if not href:
+                    continue
+                match = re.search(r"docid=([^&]+)", href)
+                if not match:
+                    Logger.error("Could not find docid in href: %s", href)
+                    raise ValueError(f"Could not find docid in href: {href}")
+                source_id = match.group(1)
+                if "alma" not in source_id.strip().casefold():
+                    continue
+
+                title = (await link.inner_text()).strip()
+                if not title:
+                    title = (await link.get_attribute("title") or "").strip()
+                existing_title = results.get(source_id)
+                if source_id not in results or (not existing_title and title):
+                    results[source_id] = title or None
+            return [
+                SearchResult(source_id=source_id, title=title)
+                for source_id, title in results.items()
+            ]
 
         return await self._run_with_retry(
             operation, operation_name="search.get_results"

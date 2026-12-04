@@ -38,6 +38,23 @@ uv run nthu-library-search-engine crawl --output data/book_ids.txt
 uv run nthu-library-search-engine crawl --database data/library.db
 ```
 
+Enable recursive keyword discovery to tokenize book titles from search results
+and search each newly discovered term:
+
+```bash
+uv run nthu-library-search-engine crawl \
+  --auto-keywords \
+  --keyword "機器學習"
+```
+
+Automatic mode requires one or more seed `--keyword` options. It uses
+`data/tokenizer/cassotis_tc.txt` by default; override it with
+`--tokenizer-vocabulary`. There is no keyword-count or expansion-depth limit.
+The in-memory queue is processed until it has no undiscovered terms, so the
+crawl can run for a long time; press Ctrl+C to stop it. The queue is not
+persisted, so provide the seed keywords again after restarting. Discovered book
+IDs are saved using the selected output file or database synchronizer.
+
 The crawler opens a visible browser. Complete the library login if prompted.
 
 ### Fetch book details

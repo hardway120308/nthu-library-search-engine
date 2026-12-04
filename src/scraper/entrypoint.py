@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,14 +12,22 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from database.connection import DatabaseConnection
 from database.repository import BookRepository
+from search.tokenizer import Tokenizer
+from search.tokenizer.map_loader import MapLoader
 
 from .client import WebClient
-from .fetcher import BookDetailFetcher, SearchListFetcher
+from .fetcher import (
+    BookDetailFetcher,
+    KeywordSearchFetcher,
+    SearchListFetcher,
+    SearchResult,
+)
 from .parser import parse_book_details
 from .sync import CrawlSynchronizer, SQLiteBookSynchronizer, TextFileSynchronizer
 
 Logger = logging.getLogger(__name__)
 DEFAULT_SEARCH_KEYWORD = "*"
+DEFAULT_TOKENIZER_VOCABULARY = Path("data/tokenizer/cassotis_tc.txt")
 
 
 @dataclass(frozen=True)
@@ -33,6 +42,8 @@ async def crawl_book_ids(
     output_path: str | Path,
     *,
     keywords: Sequence[str] | None = None,
+    auto_keywords: bool = False,
+    tokenizer_vocabulary: str | Path = DEFAULT_TOKENIZER_VOCABULARY,
     client_factory: Callable[[], WebClient] = WebClient,
     synchronizer: CrawlSynchronizer | None = None,
 ) -> CrawlResult:
@@ -42,47 +53,54 @@ async def crawl_book_ids(
     applications. The default implementation creates and closes a
     :class:`WebClient` and uses :class:`TextFileSynchronizer`.
     """
+    search_keywords = _normalise_keywords(keywords)
+    if auto_keywords and keywords is None:
+        raise ValueError("auto keyword mode requires at least one seed keyword")
+
+    tokenizer: Tokenizer | None = None
+    if auto_keywords:
+        vocabulary = MapLoader(tokenizer_vocabulary)
+        tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
+
     client = client_factory()
     book_id_synchronizer = synchronizer or TextFileSynchronizer(output_path)
-    search_keywords = _normalise_keywords(keywords)
     unique_book_ids: set[str] = set()
     pages_crawled = 0
 
     try:
         fetcher = SearchListFetcher(client)
-        for keyword in search_keywords:
-            if keywords is None:
-                await fetcher.visit()
-            else:
-                await fetcher.visit(keyword)
-            page_number = 1
-            while True:
-                results = await fetcher.get_results()
-                if not results:
-                    Logger.info(
-                        "No book IDs found for keyword %r on page %d; stopping.",
-                        keyword,
-                        page_number + 1,
-                    )
-                    break
-                book_id_synchronizer.sync(results)
-                unique_book_ids.update(results)
-                pages_crawled += 1
-                Logger.info(
-                    "Fetched keyword %r page %d: %d book ID(s), %d unique total.",
-                    keyword,
-                    page_number,
-                    len(results),
-                    len(unique_book_ids),
-                )
-                page_number += 1
+        if auto_keywords:
+            assert tokenizer is not None
+            pending_keywords: deque[str] = deque()
+            discovered_keywords: set[str] = set()
+            for keyword in search_keywords:
+                keyword_key = keyword.casefold()
+                if keyword_key not in discovered_keywords:
+                    pending_keywords.append(keyword)
+                    discovered_keywords.add(keyword_key)
 
-                if not await fetcher.next_page():
-                    Logger.info(
-                        "Could not click the next page for keyword %r; stopping.",
-                        keyword,
-                    )
-                    break
+            while pending_keywords:
+                keyword = pending_keywords.popleft()
+                pages_crawled += await _crawl_keyword(
+                    fetcher,
+                    keyword,
+                    book_id_synchronizer,
+                    unique_book_ids,
+                    on_results=lambda results: _enqueue_title_keywords(
+                        results,
+                        tokenizer,
+                        pending_keywords,
+                        discovered_keywords,
+                    ),
+                )
+        else:
+            for keyword in search_keywords:
+                pages_crawled += await _crawl_keyword(
+                    fetcher,
+                    keyword,
+                    book_id_synchronizer,
+                    unique_book_ids,
+                )
     finally:
         await _close_client_gracefully(client)
 
@@ -90,6 +108,73 @@ async def crawl_book_ids(
         pages_crawled=pages_crawled,
         book_ids_found=len(unique_book_ids),
     )
+
+
+async def _crawl_keyword(
+    fetcher: KeywordSearchFetcher,
+    keyword: str,
+    synchronizer: CrawlSynchronizer,
+    unique_book_ids: set[str],
+    *,
+    on_results: Callable[[Sequence[SearchResult]], None] | None = None,
+) -> int:
+    """Fetch every result page for a keyword and persist its book IDs."""
+    await fetcher.visit(keyword)
+    page_number = 1
+    pages_crawled = 0
+
+    while True:
+        results = await fetcher.get_results()
+        if not results:
+            Logger.info(
+                "No book IDs found for keyword %r on page %d; stopping.",
+                keyword,
+                page_number,
+            )
+            break
+
+        source_ids = [result.source_id for result in results]
+        synchronizer.sync(source_ids)
+        unique_book_ids.update(source_ids)
+        if on_results is not None:
+            on_results(results)
+        pages_crawled += 1
+        Logger.info(
+            "Fetched keyword %r page %d: %d book ID(s), %d unique total.",
+            keyword,
+            page_number,
+            len(results),
+            len(unique_book_ids),
+        )
+        page_number += 1
+
+        if not await fetcher.next_page():
+            Logger.info(
+                "Could not click the next page for keyword %r; stopping.",
+                keyword,
+            )
+            break
+
+    return pages_crawled
+
+
+def _enqueue_title_keywords(
+    results: Sequence[SearchResult],
+    tokenizer: Tokenizer,
+    pending_keywords: deque[str],
+    discovered_keywords: set[str],
+) -> None:
+    """Add unseen tokenizer terms from result titles to the crawl queue."""
+    for result in results:
+        if not result.title:
+            continue
+        for token in tokenizer.tokenize(result.title):
+            keyword = token.strip()
+            keyword_key = keyword.casefold()
+            if keyword and keyword_key not in discovered_keywords:
+                pending_keywords.append(keyword)
+                discovered_keywords.add(keyword_key)
+                Logger.info("Added crawl keyword %r to the pending queue.", keyword)
 
 
 async def update_book_details(
