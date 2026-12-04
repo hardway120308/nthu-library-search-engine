@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 from typing import ClassVar
 
@@ -7,6 +8,7 @@ import pytest
 from database.connection import DatabaseConnection
 from scraper import entrypoint
 from scraper.client import WebClient
+from scraper.fetcher import SearchResult
 from scraper.sync import SQLiteSynchronizer
 
 
@@ -21,9 +23,9 @@ class FakeClient(WebClient):
 
 
 class FakeFetcher:
-    pages: ClassVar[list[list[str]]] = [
-        ["alma1", "alma2"],
-        ["alma2", "alma3"],
+    pages: ClassVar[list[list[SearchResult]]] = [
+        [SearchResult("alma1", "Title 1"), SearchResult("alma2", "Title 2")],
+        [SearchResult("alma2", "Title 2"), SearchResult("alma3", "Title 3")],
     ]
 
     def __init__(self, client: FakeClient) -> None:
@@ -33,7 +35,7 @@ class FakeFetcher:
     async def visit(self, keyword: str | None = None) -> None:
         pass
 
-    async def get_results(self) -> list[str]:
+    async def get_results(self) -> list[SearchResult]:
         return self.pages[self.page_index]
 
     async def next_page(self) -> bool:
@@ -52,8 +54,40 @@ class KeywordFetcher(FakeFetcher):
         self.page_index = 0
 
 
+class AutoKeywordFetcher:
+    pages: ClassVar[dict[str, list[SearchResult]]] = {
+        "seed": [SearchResult("alma-seed", "清華大學圖書館")],
+        "清華": [SearchResult("alma-qinghua", "圖書館借閱")],
+        "大學": [SearchResult("alma-college", None)],
+    }
+    keywords: ClassVar[list[str]] = []
+
+    def __init__(self, client: FakeClient) -> None:
+        self.client = client
+        self.results: list[SearchResult] = []
+
+    async def visit(self, keyword: str) -> None:
+        self.keywords.append(keyword)
+        self.results = self.pages.get(keyword, [])
+
+    async def get_results(self) -> list[SearchResult]:
+        return self.results
+
+    async def next_page(self) -> bool:
+        return False
+
+
+class BoundedAutoKeywordFetcher(AutoKeywordFetcher):
+    pages: ClassVar[dict[str, list[SearchResult]]] = {
+        "seed": [SearchResult("alma-seed", "清華大學圖書館")],
+        "清華": [SearchResult("alma-qinghua", "圖書館借閱")],
+        "大學": [SearchResult("alma-college", "借閱")],
+    }
+    keywords: ClassVar[list[str]] = []
+
+
 class InterruptingFetcher(FakeFetcher):
-    async def get_results(self) -> list[str]:
+    async def get_results(self) -> list[SearchResult]:
         raise KeyboardInterrupt
 
 
@@ -116,7 +150,7 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 ) -> None:
     client = FakeClient()
     monkeypatch.setattr(entrypoint, "SearchListFetcher", FakeFetcher)
-    FakeFetcher.pages = [["alma1"], []]
+    FakeFetcher.pages = [[SearchResult("alma1", "Title 1")], []]
 
     result = await entrypoint.crawl_book_ids(
         tmp_path / "book_ids.txt",
@@ -125,7 +159,10 @@ async def test_crawl_book_ids_stops_when_results_are_empty(
 
     assert result.pages_crawled == 1
     assert result.book_ids_found == 1
-    FakeFetcher.pages = [["alma1", "alma2"], ["alma2", "alma3"]]
+    FakeFetcher.pages = [
+        [SearchResult("alma1", "Title 1"), SearchResult("alma2", "Title 2")],
+        [SearchResult("alma2", "Title 2"), SearchResult("alma3", "Title 3")],
+    ]
 
 
 @pytest.mark.asyncio
@@ -145,6 +182,128 @@ async def test_crawl_book_ids_searches_each_keyword(
 
     assert result.pages_crawled == 4
     assert KeywordFetcher.keywords == ["python", "database"]
+
+
+@pytest.mark.asyncio
+async def test_auto_keywords_expand_from_titles_and_deduplicate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=entrypoint.Logger.name)
+    client = FakeClient()
+    AutoKeywordFetcher.keywords = []
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", AutoKeywordFetcher)
+    vocabulary_path = tmp_path / "vocabulary.txt"
+    vocabulary_path.write_text("清華,大學,圖書館,借閱", encoding="utf-8")
+    output_path = tmp_path / "book_ids.txt"
+
+    result = await entrypoint.crawl_book_ids(
+        output_path,
+        keywords=["seed"],
+        auto_keywords=True,
+        tokenizer_vocabulary=vocabulary_path,
+        client_factory=lambda: client,
+    )
+
+    assert AutoKeywordFetcher.keywords == ["seed", "清華", "大學", "圖書館", "借閱"]
+    assert result.book_ids_found == 3
+    assert output_path.read_text(encoding="utf-8") == (
+        "alma-seed\nalma-qinghua\nalma-college\n"
+    )
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if "Added crawl keyword" in record.getMessage()
+    ] == [
+        "Added crawl keyword '清華' to the pending queue.",
+        "Added crawl keyword '大學' to the pending queue.",
+        "Added crawl keyword '圖書館' to the pending queue.",
+        "Added crawl keyword '借閱' to the pending queue.",
+    ]
+    assert client.closed
+
+
+@pytest.mark.asyncio
+async def test_auto_keyword_queue_limit_skips_overflow_and_accepts_terms_after_drain(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=entrypoint.Logger.name)
+    client = FakeClient()
+    BoundedAutoKeywordFetcher.keywords = []
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", BoundedAutoKeywordFetcher)
+    vocabulary_path = tmp_path / "vocabulary.txt"
+    vocabulary_path.write_text("清華,大學,圖書館,借閱", encoding="utf-8")
+
+    await entrypoint.crawl_book_ids(
+        tmp_path / "book_ids.txt",
+        keywords=["seed"],
+        auto_keywords=True,
+        keyword_queue_limit=2,
+        tokenizer_vocabulary=vocabulary_path,
+        client_factory=lambda: client,
+    )
+
+    assert BoundedAutoKeywordFetcher.keywords == [
+        "seed",
+        "清華",
+        "大學",
+        "圖書館",
+        "借閱",
+    ]
+    messages = [record.getMessage() for record in caplog.records]
+    assert (
+        "Skipping derived keyword '圖書館': pending queue reached limit 2." in messages
+    )
+    assert "Skipping derived keyword '借閱': pending queue reached limit 2." in messages
+    assert "Added crawl keyword '借閱' to the pending queue." in messages
+
+
+@pytest.mark.asyncio
+async def test_auto_keywords_requires_seed_before_creating_client(
+    tmp_path: Path,
+) -> None:
+    def fail_client_factory() -> FakeClient:
+        raise AssertionError("client should not be created")
+
+    with pytest.raises(ValueError, match="requires at least one seed"):
+        await entrypoint.crawl_book_ids(
+            tmp_path / "book_ids.txt",
+            auto_keywords=True,
+            client_factory=fail_client_factory,
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("keywords", "keyword_queue_limit", "error"),
+    [
+        (["seed"], 0, "at least 1"),
+        (["seed", "another"], 1, "exceeds the keyword queue limit"),
+    ],
+)
+async def test_auto_keywords_validates_queue_limit_before_creating_client(
+    tmp_path: Path,
+    keywords: list[str],
+    keyword_queue_limit: int,
+    error: str,
+) -> None:
+    def fail_client_factory() -> FakeClient:
+        raise AssertionError("client should not be created")
+
+    vocabulary_path = tmp_path / "vocabulary.txt"
+    vocabulary_path.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        await entrypoint.crawl_book_ids(
+            tmp_path / "book_ids.txt",
+            keywords=keywords,
+            auto_keywords=True,
+            keyword_queue_limit=keyword_queue_limit,
+            tokenizer_vocabulary=vocabulary_path,
+            client_factory=fail_client_factory,
+        )
 
 
 @pytest.mark.asyncio
@@ -215,6 +374,34 @@ def test_cli_parser_accepts_repeated_keywords() -> None:
     )
 
     assert arguments.keywords == ["python", "database"]
+
+
+def test_cli_parser_accepts_auto_keyword_options() -> None:
+    from cli.main import build_argument_parser
+
+    arguments = build_argument_parser().parse_args(
+        [
+            "crawl",
+            "--keyword",
+            "清華大學",
+            "--auto-keywords",
+            "--tokenizer-vocabulary",
+            "data/custom-vocabulary.txt",
+            "--keyword-queue-limit",
+            "25",
+        ]
+    )
+
+    assert arguments.auto_keywords
+    assert arguments.tokenizer_vocabulary == Path("data/custom-vocabulary.txt")
+    assert arguments.keyword_queue_limit == 25
+
+
+def test_auto_keyword_cli_rejects_missing_seed(capsys) -> None:
+    from cli.main import main
+
+    assert main(["crawl", "--auto-keywords"]) == 1
+    assert "requires at least one --keyword seed" in capsys.readouterr().err
 
 
 def test_cli_parser_accepts_database_output() -> None:

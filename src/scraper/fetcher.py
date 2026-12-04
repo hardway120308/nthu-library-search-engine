@@ -1,14 +1,16 @@
 import asyncio
 import logging
 import re
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from typing import TypeVar, cast
+from dataclasses import dataclass
+from typing import TypedDict, TypeVar, cast
 from urllib.parse import quote
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-from scraper import WebClient
+from .client import WebClient
 
 Logger = logging.getLogger(__name__)
 ResultT = TypeVar("ResultT")
@@ -16,11 +18,39 @@ TIMEOUT_EXCEPTIONS = (PlaywrightTimeoutError, TimeoutError)
 SCROLL_POLL_INTERVAL_MS = 1000
 SCROLL_STABLE_ROUNDS = 4
 
+SCROLL_METRICS_SCRIPT = """() => {
+    const root = document.scrollingElement;
+    return {
+        height: root?.scrollHeight ?? 0,
+        resultCount: document.querySelectorAll('a[href*="docid"]').length,
+        loading: Array.from(document.querySelectorAll(
+            '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
+        )).some((element) => {
+            const style = window.getComputedStyle(element);
+            return style.display !== "none" && style.visibility !== "hidden";
+        }),
+    };
+}"""
+SCROLL_VIEWPORT_SCRIPT = """() => {
+    const distance = Math.max(window.innerHeight * 0.65, 300);
+    window.scrollBy({ top: distance, behavior: "auto" });
+}"""
+SCROLL_AT_BOTTOM_SCRIPT = """() => {
+    const root = document.scrollingElement;
+    return root !== null
+        && root.scrollTop + window.innerHeight >= root.scrollHeight - 4;
+}"""
 
-class Fetcher:
+
+class ScrollMetrics(TypedDict):
+    height: int
+    resultCount: int
+    loading: bool
+
+
+class Fetcher(ABC):
     @abstractmethod
     def get_url(self) -> str:
-        """抽象方法：子類別必須實作此方法"""
         raise NotImplementedError("Subclasses must implement get_url() method")
 
     def __init__(
@@ -53,10 +83,14 @@ class Fetcher:
         for attempt in range(self.max_retries + 1):
             try:
                 return await operation()
-            except TIMEOUT_EXCEPTIONS:
+            except (PlaywrightError, TimeoutError) as error:
+                if not isinstance(error, TIMEOUT_EXCEPTIONS) and (
+                    "execution context was destroyed" not in str(error).casefold()
+                ):
+                    raise
                 if attempt == self.max_retries:
                     Logger.error(
-                        "Operation '%s' timed out after %d attempt(s)",
+                        "Operation '%s' failed after %d attempt(s)",
                         operation_name,
                         attempt + 1,
                     )
@@ -64,7 +98,7 @@ class Fetcher:
 
                 delay = self.retry_delay * (self.backoff_factor**attempt)
                 Logger.warning(
-                    "Operation '%s' timed out; retrying attempt %d/%d in %.2f seconds",
+                    "Operation '%s' failed; retrying attempt %d/%d in %.2f seconds",
                     operation_name,
                     attempt + 2,
                     self.max_retries + 1,
@@ -98,63 +132,17 @@ class Fetcher:
 
         for _ in range(200):
             previous_metrics = cast(
-                dict[str, int | bool],
-                await page.evaluate(
-                    """() => {
-                        const root = document.scrollingElement;
-                        return {
-                            height: root?.scrollHeight ?? 0,
-                            resultCount: document.querySelectorAll(
-                                'a[href*="docid"]'
-                            ).length,
-                            loading: Array.from(document.querySelectorAll(
-                                '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
-                            )).some((element) => {
-                                const style = window.getComputedStyle(element);
-                                return style.display !== "none"
-                                    && style.visibility !== "hidden";
-                            }),
-                        };
-                    }"""
-                ),
+                ScrollMetrics,
+                await page.evaluate(SCROLL_METRICS_SCRIPT),
             )
-            await page.evaluate(
-                """() => {
-                    const distance = Math.max(window.innerHeight * 0.65, 300);
-                    window.scrollBy({ top: distance, behavior: "auto" });
-                }"""
-            )
+            await page.evaluate(SCROLL_VIEWPORT_SCRIPT)
             await page.wait_for_timeout(SCROLL_POLL_INTERVAL_MS)
 
             current_metrics = cast(
-                dict[str, int | bool],
-                await page.evaluate(
-                    """() => {
-                        const root = document.scrollingElement;
-                        return {
-                            height: root?.scrollHeight ?? 0,
-                            resultCount: document.querySelectorAll(
-                                'a[href*="docid"]'
-                            ).length,
-                            loading: Array.from(document.querySelectorAll(
-                                '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
-                            )).some((element) => {
-                                const style = window.getComputedStyle(element);
-                                return style.display !== "none"
-                                    && style.visibility !== "hidden";
-                            }),
-                        };
-                    }"""
-                ),
+                ScrollMetrics,
+                await page.evaluate(SCROLL_METRICS_SCRIPT),
             )
-            at_bottom = await page.evaluate(
-                """() => {
-                    const root = document.scrollingElement;
-                    return root !== null
-                        && root.scrollTop + window.innerHeight
-                            >= root.scrollHeight - 4;
-                }"""
-            )
+            at_bottom = await page.evaluate(SCROLL_AT_BOTTOM_SCRIPT)
 
             data_grew = (
                 current_metrics["height"] > previous_metrics["height"]
@@ -184,7 +172,34 @@ class Fetcher:
         await self.client.page.wait_for_selector(selector, timeout=timeout)
 
 
-class SearchListFetcher(Fetcher):
+@dataclass(frozen=True)
+class SearchResult:
+    """A book found on a search result page."""
+
+    source_id: str
+    title: str | None
+
+
+class KeywordSearchFetcher(ABC):
+    """Common interface for paginated searches by keyword."""
+
+    @abstractmethod
+    async def visit(self, keyword: str) -> None:
+        """Open the first result page for a keyword."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_results(self) -> list[SearchResult]:
+        """Return the books on the current result page."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def next_page(self) -> bool:
+        """Advance to the next page, if one is available."""
+        raise NotImplementedError
+
+
+class SearchListFetcher(Fetcher, KeywordSearchFetcher):
     """Fetch paginated search results for a keyword."""
 
     SEARCH_URL = (
@@ -230,7 +245,7 @@ class SearchListFetcher(Fetcher):
 
         async def operation() -> None:
             await self._visit(self.build_url(keyword))
-            await self._scroll_to_bottom_once()
+            await self._scroll_to_bottom()
             await self._change_results_count_per_page_once()
 
         await self._run_with_retry(operation, operation_name="search.visit")
@@ -263,27 +278,39 @@ class SearchListFetcher(Fetcher):
     async def _next_page_once(self) -> None:
         button = self.client.page.locator("div.counter-next > a").first
         await button.click()
-        await self._scroll_to_bottom_once()
+        await self._scroll_to_bottom()
 
-    async def get_results(self) -> list[str]:
-        """Get search results from the current page"""
+    async def get_results(self) -> list[SearchResult]:
+        """Get book IDs and titles from the current search result page."""
 
-        async def operation() -> list[str]:
+        async def operation() -> list[SearchResult]:
             await self._wait_for_selector_once("div#searchResultsContainer", 10000)
-            link_elements = await self.client.page.locator("a").all()
-            results: list[str] = []
+            link_elements = await self.client.page.locator(
+                'h3.item-title a[href*="docid="]'
+            ).all()
+            results: dict[str, str | None] = {}
             for link in link_elements:
                 href = await link.get_attribute("href")
-                if href and "docid" in href:
-                    match = re.search(r"docid=([^&]+)", href)
-                    if match:
-                        source_id = match.group(1)
-                        if "alma" in source_id.strip().casefold():
-                            results.append(source_id)
-                    else:
-                        Logger.error(f"Could not find docid in href: {href}")
-                        raise ValueError(f"Could not find docid in href: {href}")
-            return results
+                if not href:
+                    continue
+                match = re.search(r"docid=([^&]+)", href)
+                if not match:
+                    Logger.error("Could not find docid in href: %s", href)
+                    raise ValueError(f"Could not find docid in href: {href}")
+                source_id = match.group(1)
+                if "alma" not in source_id.strip().casefold():
+                    continue
+
+                title = (await link.inner_text()).strip()
+                if not title:
+                    title = (await link.get_attribute("title") or "").strip()
+                existing_title = results.get(source_id)
+                if source_id not in results or (not existing_title and title):
+                    results[source_id] = title or None
+            return [
+                SearchResult(source_id=source_id, title=title)
+                for source_id, title in results.items()
+            ]
 
         return await self._run_with_retry(
             operation, operation_name="search.get_results"

@@ -5,7 +5,11 @@ import asyncio
 import logging
 from pathlib import Path
 
-from scraper.entrypoint import crawl_book_ids, update_book_details
+from scraper.entrypoint import (
+    DEFAULT_KEYWORD_QUEUE_LIMIT,
+    crawl_book_ids,
+    update_book_details,
+)
 from scraper.sync import SQLiteSynchronizer
 
 Logger = logging.getLogger(__name__)
@@ -35,6 +39,26 @@ def add_scraper_commands(
         action="append",
         metavar="TEXT",
         help="keyword to search; repeat this option to search multiple keywords",
+    )
+    crawl_parser.add_argument(
+        "--auto-keywords",
+        action="store_true",
+        help="recursively derive more search keywords from result titles",
+    )
+    crawl_parser.add_argument(
+        "--tokenizer-vocabulary",
+        type=Path,
+        default=Path("data/tokenizer/cassotis_tc.txt"),
+        help="tokenizer vocabulary file used by automatic keyword mode",
+    )
+    crawl_parser.add_argument(
+        "--keyword-queue-limit",
+        type=int,
+        default=DEFAULT_KEYWORD_QUEUE_LIMIT,
+        help=(
+            "maximum number of pending automatic keywords "
+            f"(default: {DEFAULT_KEYWORD_QUEUE_LIMIT})"
+        ),
     )
     output_group = crawl_parser.add_mutually_exclusive_group()
     output_group.add_argument(
@@ -75,6 +99,10 @@ def add_scraper_commands(
 
 def run_crawl_command(arguments: argparse.Namespace) -> int:
     configure_logging(arguments.log_level)
+    if arguments.auto_keywords and not arguments.keywords:
+        Logger.error("Automatic keyword mode requires at least one --keyword seed.")
+        return 1
+
     output_path = arguments.output or Path("data/book_ids.txt")
     synchronizer = (
         SQLiteSynchronizer(arguments.database)
@@ -86,6 +114,9 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
             crawl_book_ids(
                 output_path,
                 keywords=arguments.keywords,
+                auto_keywords=arguments.auto_keywords,
+                keyword_queue_limit=arguments.keyword_queue_limit,
+                tokenizer_vocabulary=arguments.tokenizer_vocabulary,
                 synchronizer=synchronizer,
             )
         )

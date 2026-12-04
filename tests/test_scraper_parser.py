@@ -40,3 +40,11 @@ def test_parse_book_details_uses_range_start_year() -> None:
     book = parse_book_details("range-id", {"日期": "1999-2003."})
 
     assert book.publish_year == 1999
+
+
+def test_parse_book_details_uses_unknown_metadata_when_fields_are_empty() -> None:
+    book = parse_book_details("empty-id", {})
+
+    assert book.title == "empty-id"
+    assert book.authors == (Author("unknown"),)
+    assert book.subjects == (Subject("unknown"),)
