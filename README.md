@@ -49,11 +49,14 @@ uv run nthu-library-search-engine crawl \
 
 Automatic mode requires one or more seed `--keyword` options. It uses
 `data/tokenizer/cassotis_tc.txt` by default; override it with
-`--tokenizer-vocabulary`. There is no keyword-count or expansion-depth limit.
-The in-memory queue is processed until it has no undiscovered terms, so the
-crawl can run for a long time; press Ctrl+C to stop it. The queue is not
-persisted, so provide the seed keywords again after restarting. Discovered book
-IDs are saved using the selected output file or database synchronizer.
+`--tokenizer-vocabulary`. The pending-keyword queue is limited to 1,000 terms
+by default; configure it with `--keyword-queue-limit`. New terms discovered
+while the queue is full are skipped (they can be added if discovered again
+later); discoveries resume when a later keyword search frees space. The crawl
+continues until the queue is empty, so it can run for a long time; press Ctrl+C
+to stop it. The queue is not persisted, so provide the seed keywords again
+after restarting. Discovered book IDs are saved using the selected output file
+or database synchronizer.
 
 The crawler opens a visible browser. Complete the library login if prompted.
 

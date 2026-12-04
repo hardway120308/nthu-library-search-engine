@@ -5,7 +5,11 @@ import asyncio
 import logging
 from pathlib import Path
 
-from scraper.entrypoint import crawl_book_ids, update_book_details
+from scraper.entrypoint import (
+    DEFAULT_KEYWORD_QUEUE_LIMIT,
+    crawl_book_ids,
+    update_book_details,
+)
 from scraper.sync import SQLiteSynchronizer
 
 Logger = logging.getLogger(__name__)
@@ -46,6 +50,15 @@ def add_scraper_commands(
         type=Path,
         default=Path("data/tokenizer/cassotis_tc.txt"),
         help="tokenizer vocabulary file used by automatic keyword mode",
+    )
+    crawl_parser.add_argument(
+        "--keyword-queue-limit",
+        type=int,
+        default=DEFAULT_KEYWORD_QUEUE_LIMIT,
+        help=(
+            "maximum number of pending automatic keywords "
+            f"(default: {DEFAULT_KEYWORD_QUEUE_LIMIT})"
+        ),
     )
     output_group = crawl_parser.add_mutually_exclusive_group()
     output_group.add_argument(
@@ -102,6 +115,7 @@ def run_crawl_command(arguments: argparse.Namespace) -> int:
                 output_path,
                 keywords=arguments.keywords,
                 auto_keywords=arguments.auto_keywords,
+                keyword_queue_limit=arguments.keyword_queue_limit,
                 tokenizer_vocabulary=arguments.tokenizer_vocabulary,
                 synchronizer=synchronizer,
             )

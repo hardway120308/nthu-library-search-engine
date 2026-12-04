@@ -27,6 +27,7 @@ from .sync import CrawlSynchronizer, SQLiteBookSynchronizer, TextFileSynchronize
 
 Logger = logging.getLogger(__name__)
 DEFAULT_SEARCH_KEYWORD = "*"
+DEFAULT_KEYWORD_QUEUE_LIMIT = 1000
 DEFAULT_TOKENIZER_VOCABULARY = Path("data/tokenizer/cassotis_tc.txt")
 
 
@@ -43,6 +44,7 @@ async def crawl_book_ids(
     *,
     keywords: Sequence[str] | None = None,
     auto_keywords: bool = False,
+    keyword_queue_limit: int = DEFAULT_KEYWORD_QUEUE_LIMIT,
     tokenizer_vocabulary: str | Path = DEFAULT_TOKENIZER_VOCABULARY,
     client_factory: Callable[[], WebClient] = WebClient,
     synchronizer: CrawlSynchronizer | None = None,
@@ -56,11 +58,28 @@ async def crawl_book_ids(
     search_keywords = _normalise_keywords(keywords)
     if auto_keywords and keywords is None:
         raise ValueError("auto keyword mode requires at least one seed keyword")
+    if auto_keywords and keyword_queue_limit < 1:
+        raise ValueError("keyword queue limit must be at least 1")
 
     tokenizer: Tokenizer | None = None
     if auto_keywords:
         vocabulary = MapLoader(tokenizer_vocabulary)
         tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
+
+    pending_keywords: deque[str] = deque()
+    queued_keyword_keys: set[str] = set()
+    searched_keyword_keys: set[str] = set()
+    if auto_keywords:
+        for keyword in search_keywords:
+            keyword_key = keyword.casefold()
+            if keyword_key in queued_keyword_keys:
+                continue
+            if len(pending_keywords) >= keyword_queue_limit:
+                raise ValueError(
+                    "number of seed keywords exceeds the keyword queue limit"
+                )
+            pending_keywords.append(keyword)
+            queued_keyword_keys.add(keyword_key)
 
     client = client_factory()
     book_id_synchronizer = synchronizer or TextFileSynchronizer(output_path)
@@ -71,16 +90,11 @@ async def crawl_book_ids(
         fetcher = SearchListFetcher(client)
         if auto_keywords:
             assert tokenizer is not None
-            pending_keywords: deque[str] = deque()
-            discovered_keywords: set[str] = set()
-            for keyword in search_keywords:
-                keyword_key = keyword.casefold()
-                if keyword_key not in discovered_keywords:
-                    pending_keywords.append(keyword)
-                    discovered_keywords.add(keyword_key)
-
             while pending_keywords:
                 keyword = pending_keywords.popleft()
+                keyword_key = keyword.casefold()
+                queued_keyword_keys.remove(keyword_key)
+                searched_keyword_keys.add(keyword_key)
                 pages_crawled += await _crawl_keyword(
                     fetcher,
                     keyword,
@@ -90,7 +104,9 @@ async def crawl_book_ids(
                         results,
                         tokenizer,
                         pending_keywords,
-                        discovered_keywords,
+                        queued_keyword_keys,
+                        searched_keyword_keys,
+                        keyword_queue_limit,
                     ),
                 )
         else:
@@ -162,19 +178,34 @@ def _enqueue_title_keywords(
     results: Sequence[SearchResult],
     tokenizer: Tokenizer,
     pending_keywords: deque[str],
-    discovered_keywords: set[str],
+    queued_keyword_keys: set[str],
+    searched_keyword_keys: set[str],
+    queue_limit: int,
 ) -> None:
-    """Add unseen tokenizer terms from result titles to the crawl queue."""
+    """Queue unseen title terms while respecting the pending queue limit."""
     for result in results:
         if not result.title:
             continue
         for token in tokenizer.tokenize(result.title):
             keyword = token.strip()
             keyword_key = keyword.casefold()
-            if keyword and keyword_key not in discovered_keywords:
-                pending_keywords.append(keyword)
-                discovered_keywords.add(keyword_key)
-                Logger.info("Added crawl keyword %r to the pending queue.", keyword)
+            if (
+                not keyword
+                or keyword_key in queued_keyword_keys
+                or keyword_key in searched_keyword_keys
+            ):
+                continue
+            if len(pending_keywords) >= queue_limit:
+                Logger.info(
+                    "Skipping derived keyword %r: pending queue reached limit %d.",
+                    keyword,
+                    queue_limit,
+                )
+                continue
+
+            pending_keywords.append(keyword)
+            queued_keyword_keys.add(keyword_key)
+            Logger.info("Added crawl keyword %r to the pending queue.", keyword)
 
 
 async def update_book_details(

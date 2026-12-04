@@ -77,6 +77,15 @@ class AutoKeywordFetcher:
         return False
 
 
+class BoundedAutoKeywordFetcher(AutoKeywordFetcher):
+    pages: ClassVar[dict[str, list[SearchResult]]] = {
+        "seed": [SearchResult("alma-seed", "清華大學圖書館")],
+        "清華": [SearchResult("alma-qinghua", "圖書館借閱")],
+        "大學": [SearchResult("alma-college", "借閱")],
+    }
+    keywords: ClassVar[list[str]] = []
+
+
 class InterruptingFetcher(FakeFetcher):
     async def get_results(self) -> list[SearchResult]:
         raise KeyboardInterrupt
@@ -216,6 +225,47 @@ async def test_auto_keywords_expand_from_titles_and_deduplicate(
 
 
 @pytest.mark.asyncio
+async def test_auto_keyword_queue_limit_skips_overflow_and_accepts_terms_after_drain(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=entrypoint.Logger.name)
+    client = FakeClient()
+    BoundedAutoKeywordFetcher.keywords = []
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", BoundedAutoKeywordFetcher)
+    vocabulary_path = tmp_path / "vocabulary.txt"
+    vocabulary_path.write_text("清華,大學,圖書館,借閱", encoding="utf-8")
+
+    await entrypoint.crawl_book_ids(
+        tmp_path / "book_ids.txt",
+        keywords=["seed"],
+        auto_keywords=True,
+        keyword_queue_limit=2,
+        tokenizer_vocabulary=vocabulary_path,
+        client_factory=lambda: client,
+    )
+
+    assert BoundedAutoKeywordFetcher.keywords == [
+        "seed",
+        "清華",
+        "大學",
+        "圖書館",
+        "借閱",
+    ]
+    messages = [record.getMessage() for record in caplog.records]
+    assert (
+        "Skipping derived keyword '圖書館': pending queue reached limit 2."
+        in messages
+    )
+    assert (
+        "Skipping derived keyword '借閱': pending queue reached limit 2."
+        in messages
+    )
+    assert "Added crawl keyword '借閱' to the pending queue." in messages
+
+
+@pytest.mark.asyncio
 async def test_auto_keywords_requires_seed_before_creating_client(
     tmp_path: Path,
 ) -> None:
@@ -226,6 +276,36 @@ async def test_auto_keywords_requires_seed_before_creating_client(
         await entrypoint.crawl_book_ids(
             tmp_path / "book_ids.txt",
             auto_keywords=True,
+            client_factory=fail_client_factory,
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("keywords", "keyword_queue_limit", "error"),
+    [
+        (["seed"], 0, "at least 1"),
+        (["seed", "another"], 1, "exceeds the keyword queue limit"),
+    ],
+)
+async def test_auto_keywords_validates_queue_limit_before_creating_client(
+    tmp_path: Path,
+    keywords: list[str],
+    keyword_queue_limit: int,
+    error: str,
+) -> None:
+    def fail_client_factory() -> FakeClient:
+        raise AssertionError("client should not be created")
+
+    vocabulary_path = tmp_path / "vocabulary.txt"
+    vocabulary_path.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        await entrypoint.crawl_book_ids(
+            tmp_path / "book_ids.txt",
+            keywords=keywords,
+            auto_keywords=True,
+            keyword_queue_limit=keyword_queue_limit,
+            tokenizer_vocabulary=vocabulary_path,
             client_factory=fail_client_factory,
         )
 
@@ -311,11 +391,14 @@ def test_cli_parser_accepts_auto_keyword_options() -> None:
             "--auto-keywords",
             "--tokenizer-vocabulary",
             "data/custom-vocabulary.txt",
+            "--keyword-queue-limit",
+            "25",
         ]
     )
 
     assert arguments.auto_keywords
     assert arguments.tokenizer_vocabulary == Path("data/custom-vocabulary.txt")
+    assert arguments.keyword_queue_limit == 25
 
 
 def test_auto_keyword_cli_rejects_missing_seed(capsys) -> None:
