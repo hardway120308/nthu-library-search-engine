@@ -24,9 +24,9 @@ def _value(
 
 def _split_values(value: str, separators: str) -> tuple[str, ...]:
     if not value:
-        return ("unknown",)
+        return ()
     values = re.split(separators, value)
-    return tuple(item.strip() for item in values if item.strip()) or ("unknown",)
+    return tuple(item.strip() for item in values if item.strip())
 
 
 def _isbn_value(source_id: str, values: dict[str, str]) -> str:

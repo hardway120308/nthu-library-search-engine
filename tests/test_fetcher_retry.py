@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from collections.abc import Awaitable, Callable
 from typing import cast
 
@@ -151,6 +152,10 @@ def test_search_url_contains_encoded_keyword() -> None:
 
     assert "query=any,contains,%E6%A9%9F%E5%99%A8%E5%AD%B8%E7%BF%92%20%26%20AI" in url
     assert "query=any,contains,1" not in url
+
+
+def test_fetcher_is_abstract() -> None:
+    assert inspect.isabstract(Fetcher)
 
 
 @pytest.mark.asyncio

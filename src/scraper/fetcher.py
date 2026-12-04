@@ -4,13 +4,13 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TypeVar, cast
+from typing import TypedDict, TypeVar, cast
 from urllib.parse import quote
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-from scraper import WebClient
+from .client import WebClient
 
 Logger = logging.getLogger(__name__)
 ResultT = TypeVar("ResultT")
@@ -18,11 +18,39 @@ TIMEOUT_EXCEPTIONS = (PlaywrightTimeoutError, TimeoutError)
 SCROLL_POLL_INTERVAL_MS = 1000
 SCROLL_STABLE_ROUNDS = 4
 
+SCROLL_METRICS_SCRIPT = """() => {
+    const root = document.scrollingElement;
+    return {
+        height: root?.scrollHeight ?? 0,
+        resultCount: document.querySelectorAll('a[href*="docid"]').length,
+        loading: Array.from(document.querySelectorAll(
+            '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
+        )).some((element) => {
+            const style = window.getComputedStyle(element);
+            return style.display !== "none" && style.visibility !== "hidden";
+        }),
+    };
+}"""
+SCROLL_VIEWPORT_SCRIPT = """() => {
+    const distance = Math.max(window.innerHeight * 0.65, 300);
+    window.scrollBy({ top: distance, behavior: "auto" });
+}"""
+SCROLL_AT_BOTTOM_SCRIPT = """() => {
+    const root = document.scrollingElement;
+    return root !== null
+        && root.scrollTop + window.innerHeight >= root.scrollHeight - 4;
+}"""
 
-class Fetcher:
+
+class ScrollMetrics(TypedDict):
+    height: int
+    resultCount: int
+    loading: bool
+
+
+class Fetcher(ABC):
     @abstractmethod
     def get_url(self) -> str:
-        """抽象方法：子類別必須實作此方法"""
         raise NotImplementedError("Subclasses must implement get_url() method")
 
     def __init__(
@@ -104,63 +132,17 @@ class Fetcher:
 
         for _ in range(200):
             previous_metrics = cast(
-                dict[str, int | bool],
-                await page.evaluate(
-                    """() => {
-                        const root = document.scrollingElement;
-                        return {
-                            height: root?.scrollHeight ?? 0,
-                            resultCount: document.querySelectorAll(
-                                'a[href*="docid"]'
-                            ).length,
-                            loading: Array.from(document.querySelectorAll(
-                                '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
-                            )).some((element) => {
-                                const style = window.getComputedStyle(element);
-                                return style.display !== "none"
-                                    && style.visibility !== "hidden";
-                            }),
-                        };
-                    }"""
-                ),
+                ScrollMetrics,
+                await page.evaluate(SCROLL_METRICS_SCRIPT),
             )
-            await page.evaluate(
-                """() => {
-                    const distance = Math.max(window.innerHeight * 0.65, 300);
-                    window.scrollBy({ top: distance, behavior: "auto" });
-                }"""
-            )
+            await page.evaluate(SCROLL_VIEWPORT_SCRIPT)
             await page.wait_for_timeout(SCROLL_POLL_INTERVAL_MS)
 
             current_metrics = cast(
-                dict[str, int | bool],
-                await page.evaluate(
-                    """() => {
-                        const root = document.scrollingElement;
-                        return {
-                            height: root?.scrollHeight ?? 0,
-                            resultCount: document.querySelectorAll(
-                                'a[href*="docid"]'
-                            ).length,
-                            loading: Array.from(document.querySelectorAll(
-                                '[aria-busy="true"], [role="progressbar"], [class*="loading"], [class*="spinner"]'
-                            )).some((element) => {
-                                const style = window.getComputedStyle(element);
-                                return style.display !== "none"
-                                    && style.visibility !== "hidden";
-                            }),
-                        };
-                    }"""
-                ),
+                ScrollMetrics,
+                await page.evaluate(SCROLL_METRICS_SCRIPT),
             )
-            at_bottom = await page.evaluate(
-                """() => {
-                    const root = document.scrollingElement;
-                    return root !== null
-                        && root.scrollTop + window.innerHeight
-                            >= root.scrollHeight - 4;
-                }"""
-            )
+            at_bottom = await page.evaluate(SCROLL_AT_BOTTOM_SCRIPT)
 
             data_grew = (
                 current_metrics["height"] > previous_metrics["height"]

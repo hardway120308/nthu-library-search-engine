@@ -99,13 +99,13 @@ class SQLiteBookSynchronizer:
     def sync(self, book: Book) -> bool:
         with self.database as database:
             database.initialize_schema()
-        if BookRepository(self.database).upsert(book):
+        repository = BookRepository(self.database)
+        if repository.upsert(book):
             return True
-        else:
-            # Remove this book since it has violated the unique constraint on fields
-            Logger.warning(
-                "Book %s violated constraints. Deleting it.",
-                book.source_id,
-            )
-            BookRepository(self.database).delete_book(book.source_id)
-            return False
+
+        Logger.warning(
+            "Book %s violated constraints. Deleting it.",
+            book.source_id,
+        )
+        repository.delete_book(book.source_id)
+        return False
