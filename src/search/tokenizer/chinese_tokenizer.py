@@ -30,10 +30,10 @@ class ChineseTokenizer:
                     i = j
                     break
             else:
-                tokenized.append(text[i])
+                tokenized.append(text[i - 1])
                 i -= 1
 
-        return tokenized
+        return tokenized[::-1]
 
     def tokenize_chinese(self, text: str) -> list[str]:
         fmm_tokenized = self.fmm(text)
