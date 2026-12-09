@@ -180,6 +180,15 @@
       padding: 0 2px;
       border-radius: 3px;
     }
+    .top-search-bar select {
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background-color: white;
+      outline: none;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -192,7 +201,10 @@
       <div class="magic-spell">魔法搜尋中...</div>
     </div>
     <div class="top-search-bar">
-      <select v-model="searchMode">...</select>
+      <select v-model="searchMode">
+        <option value="keyword">全部</option>
+        <option value="subject">主題</option>
+      </select>
       <input v-model="searchInput" @keyup.enter="searchAgain" placeholder="修改關鍵字再次搜尋...">
       <button @click="searchAgain">搜尋</button>
     </div>
@@ -316,8 +328,7 @@
             
             if (!response.ok) throw new Error(`伺服器錯誤 (${response.status})`);
             
-            const rawBooks = await response.json();
-            books.value = rawBooks.sort((a, b) => calcScore(b, kw) - calcScore(a, kw));
+            books.value = await response.json();
           } catch (error) {
             console.error(error);
             errorMessage.value = '無法連線到搜尋 API，請確認後端伺服器已啟動且有開啟 CORS。';

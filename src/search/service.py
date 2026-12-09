@@ -52,7 +52,10 @@ class BookSearchService:
             if isinstance(book.publisher, Publisher)
             else book.publisher
         )
-        return f"{book.title} {book.language} {book.summary} {authors} {publisher} {subjects} {book.isbn}"
+        weighted_title = " ".join([book.title] * 3) if book.title else ""
+        weighted_authors = " ".join([authors] * 2) if authors else ""
+        weighted_subjects = " ".join([subjects] * 2) if subjects else ""
+        return f"{weighted_title} {weighted_authors} {weighted_subjects} {book.summary} {publisher} {book.language} {book.isbn}"
 
     def search(
         self,
@@ -76,3 +79,22 @@ class BookSearchService:
                 threshold=threshold,
             )
         ]
+    def search_by_subject(
+        self,
+        subject: str,
+        limit: int | None = None,
+    ) -> list[SearchResult]:
+        """Return books matching the given subject name."""
+        target = subject.strip().lower()
+        if not target:
+            return []
+
+        results = [
+            SearchResult(book=book, score=1.0)
+            for book in self.books
+            if any(
+                target in (s.name if isinstance(s, Subject) else s).lower()
+                for s in book.subjects
+            )
+        ]
+        return results[:limit] if limit is not None else results
