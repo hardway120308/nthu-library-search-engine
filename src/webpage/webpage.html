@@ -87,6 +87,10 @@
   <div id="app" class="container">
     <h2>圖書搜尋系統</h2>
     <div class="search-bar">
+      <select v-model="searchMode">
+        <option value="keyword">全部</option>
+        <option value="subject">主題</option>
+      </select>
       <input 
         v-model="keyword" 
         @keyup.enter="goToResults" 
@@ -98,11 +102,11 @@
 
   <script>
     const { createApp, ref } = Vue;
-
+    
     createApp({
       setup() {
         const keyword = ref('');
-
+        const searchMode = ref('keyword');
         const goToResults = () => {
           const query = keyword.value.trim();
           if (!query) {
@@ -115,10 +119,11 @@
           if (query === '瑞克搖') {
             window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank');
           }
-          window.location.href = `results.html?keyword=${encodeURIComponent(query)}`;
+          const paramName = searchMode.value === 'subject' ? 'subject' : 'keyword';
+          window.location.href = `results.html?${paramName}=${encodeURIComponent(query)}`;
         };
 
-        return { keyword, goToResults };
+        return { keyword, goToResults,searchMode };
       }
     }).mount('#app');
   </script>

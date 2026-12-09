@@ -78,6 +78,13 @@
       border-radius: 6px;
       outline: none;
     }
+    .top-search-bar select {
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: white;
+    }
     .top-search-bar button {
       padding: 10px 20px;
       font-size: 15px;
@@ -167,6 +174,12 @@
       color: #2c3e50;
       font-size: 15px;
     }
+    .highlight {
+      background-color: #fff3a3;
+      color: #000;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
   </style>
 </head>
 <body>
@@ -179,11 +192,12 @@
       <div class="magic-spell">魔法搜尋中...</div>
     </div>
     <div class="top-search-bar">
+      <select v-model="searchMode">...</select>
       <input v-model="searchInput" @keyup.enter="searchAgain" placeholder="修改關鍵字再次搜尋...">
       <button @click="searchAgain">搜尋</button>
     </div>
     <div class="header">
-      <h2>「{{ keyword }}」的搜尋結果</h2>
+      <h2>{{ searchMode === 'subject' ? '主題' : '' }}「{{ keyword }}」的搜尋結果</h2>
       <a href="webpage.html" class="back-link">← 重新搜尋</a>
     </div>
     <div v-if="!isLoading && !errorMessage" class="result-count">
@@ -199,8 +213,8 @@
         class="book-card" 
         @click="goToDetail(book.source_id)"
       >
-        <div class="book-title">{{ book.title }}</div>
-        <div class="book-author">作者：{{ formatAuthors(book.authors) }}</div>
+        <div class="book-title" v-html="highlightText(book.title)"></div>
+        <div class="book-author">作者：<span v-html="highlightText(formatAuthors(book.authors))"></span></div>
       </li>
     </ul>
     <div v-if="!isLoading && !errorMessage && totalPages > 1" class="pagination">
@@ -220,6 +234,7 @@
       setup() {
         const keyword = ref('');
         const searchInput = ref(''); 
+        const searchMode = ref('keyword');
         const currentPage = ref(1);  
         const pageSize = 20;
         const books = ref([]);
@@ -231,10 +246,48 @@
           if (!Array.isArray(authors) || authors.length === 0) return '未知';
           return authors.map(a => a.name).join('、');
         };
+        const FIELD_WEIGHTS = {
+          title: 5,
+          authors: 3,
+          subjects: 2,
+          summary: 1
+        };
+
+        const calcScore = (book, kw) => {
+          const terms = kw.toLowerCase().trim().split(/\s+/).filter(Boolean);
+          const title = (book.title || '').toLowerCase();
+          const authors = formatAuthors(book.authors).toLowerCase();
+          const subjects = Array.isArray(book.subjects)
+            ? book.subjects.map(s => s.name).join(' ').toLowerCase()
+            : '';
+          const summary = (book.summary || '').toLowerCase();
+
+          let score = 0;
+          for (const term of terms) {
+            if (title.includes(term)) score += FIELD_WEIGHTS.title;
+            if (authors.includes(term)) score += FIELD_WEIGHTS.authors;
+            if (subjects.includes(term)) score += FIELD_WEIGHTS.subjects;
+            if (summary.includes(term)) score += FIELD_WEIGHTS.summary;
+          }
+          return score;
+        };
+        const highlightText = (text) => {
+          if (!text || !keyword.value) return text || '';
+          const safeText = String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          const terms = keyword.value.trim().split(/\s+/).filter(Boolean);
+          if (terms.length === 0) return safeText;
+          const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+          const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
+          return safeText.replace(regex, '<mark class="highlight">$1</mark>');
+        };
         onMounted(async () => {
           const params = new URLSearchParams(window.location.search);
-          const kw = params.get('keyword');
-          
+          const subjectParam = params.get('subject');
+          const kw = subjectParam || params.get('keyword');
+          if (subjectParam) searchMode.value = 'subject';
           if (!kw) {
             errorMessage.value = '未提供搜尋關鍵字。';
             isLoading.value = false;
@@ -257,12 +310,14 @@
             return;
           }
           try {
-            const apiUrl = `http://127.0.0.1:8000/api/search?keyword=${encodeURIComponent(kw)}`;
+            const paramName = searchMode.value === 'subject' ? 'subject' : 'keyword';
+            const apiUrl = `http://127.0.0.1:8000/api/search?${paramName}=${encodeURIComponent(kw)}`;
             const response = await fetch(apiUrl);
             
             if (!response.ok) throw new Error(`伺服器錯誤 (${response.status})`);
             
-            books.value = await response.json();
+            const rawBooks = await response.json();
+            books.value = rawBooks.sort((a, b) => calcScore(b, kw) - calcScore(a, kw));
           } catch (error) {
             console.error(error);
             errorMessage.value = '無法連線到搜尋 API，請確認後端伺服器已啟動且有開啟 CORS。';
@@ -294,11 +349,12 @@
           if (query === '瑞克搖') {
             window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank');
           }
-          window.location.href = `results.html?keyword=${encodeURIComponent(query)}`;
+          const paramName = searchMode.value === 'subject' ? 'subject' : 'keyword';
+          window.location.href = `results.html?${paramName}=${encodeURIComponent(query)}`;
         };
         return { keyword, searchInput, books, paginatedBooks, 
           currentPage, totalPages, isLoading, errorMessage,showMagic,personCard,
-          formatAuthors, goToDetail, changePage, searchAgain };
+          formatAuthors, goToDetail, changePage, searchAgain ,highlightText,searchMode};
       }
     }).mount('#app');
   </script>

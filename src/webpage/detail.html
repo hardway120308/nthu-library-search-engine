@@ -125,9 +125,15 @@
           <th>主題分類</th>
           <td>
             <template v-if="Array.isArray(book.subjects) && book.subjects.length > 0">
-              <span v-for="(sub, idx) in book.subjects" :key="idx" class="tag">
+              <a
+                v-for="(sub, idx) in book.subjects"
+                :key="idx"
+                :href="`results.html?subject=${encodeURIComponent(sub.name)}`"
+                class="tag"
+                style="text-decoration: none; cursor: pointer;"
+              >
                 {{ sub.name }}
-              </span>
+              </a>
             </template>
             <span v-else>未分類</span>
           </td>
