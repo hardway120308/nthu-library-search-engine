@@ -28,6 +28,7 @@ class BookSearchService:
         self.tokenizer = tokenizer
         self.books: list[Book] = []
         self.search_engine: SearchEngine
+        self.subject_search_engine: SearchEngine
         self.refresh()
 
     def refresh(self) -> None:
@@ -35,9 +36,21 @@ class BookSearchService:
         self.books = self.repository.find_all_books()
         documents = [self._document(book) for book in self.books]
         self.search_engine = SearchEngine(documents, tokenizer=self.tokenizer)
+        subject_documents = [
+            self._document(book, title_weight=2, author_weight=1, subject_weight=6)
+            for book in self.books
+        ]
+        self.subject_search_engine = SearchEngine(
+            subject_documents,
+            tokenizer=self.search_engine.tokenizer,
+        )
+        
 
     @staticmethod
-    def _document(book: Book) -> str:
+    def _document(book: Book,
+        title_weight: int = 3,
+        author_weight: int = 2,
+        subject_weight: int = 2,) -> str:
         """Combine all configured searchable fields into one document."""
         authors = " ".join(
             author.name if isinstance(author, Author) else author
@@ -52,9 +65,9 @@ class BookSearchService:
             if isinstance(book.publisher, Publisher)
             else book.publisher
         )
-        weighted_title = " ".join([book.title] * 3) if book.title else ""
-        weighted_authors = " ".join([authors] * 2) if authors else ""
-        weighted_subjects = " ".join([subjects] * 2) if subjects else ""
+        weighted_title = " ".join([book.title] * title_weight) if book.title else ""
+        weighted_authors = " ".join([authors] * author_weight) if authors else ""
+        weighted_subjects = " ".join([subjects] * subject_weight) if subjects else ""
         return f"{weighted_title} {weighted_authors} {weighted_subjects} {book.summary} {publisher} {book.language} {book.isbn}"
 
     def search(
@@ -62,18 +75,16 @@ class BookSearchService:
         query: str,
         limit: int | None = None,
         threshold: float | None = None,
+        mode: str = "keyword",
     ) -> list[SearchResult]:
-        """
-        Return books ranked by cosine similarity.
-
-        @param query: The search query.
-        @param limit: The maximum number of results to return.
-        @param threshold: The optional minimum cosine similarity score.
-        @return: A list of search results.
-        """
+        engine = (
+            self.subject_search_engine
+            if mode == "subject"
+            else self.search_engine
+        )
         return [
             SearchResult(book=self.books[document_index], score=score)
-            for document_index, score in self.search_engine.search(
+            for document_index, score in engine.search(
                 query,
                 limit=limit,
                 threshold=threshold,
