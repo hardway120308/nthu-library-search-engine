@@ -37,16 +37,20 @@ def get_search_service():
 
 
 def search_books(
-    keyword: str,
-    threshold: float | None = Query(default=None, ge=0.0, le=1.0),
+    keyword: str | None = None,
+    subject: str | None = None,
+    threshold: float | None = Query(default=None, ge=0.0),
 ):
-
+    query = subject if subject else keyword
+    if not query:
+        return []
+    mode = "subject" if subject else "keyword"
     vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
     tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
     conn = DatabaseConnection("data/library.db")
     repo = BookRepository(conn)
     service = BookSearchService(repo, tokenizer)
-    results = service.search(keyword, threshold=threshold)
+    results = service.search(query, threshold=threshold, mode=mode)
     books = [res.book for res in results]
 
     return books
