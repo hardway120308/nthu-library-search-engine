@@ -7,30 +7,52 @@ from .inverted_index.inverted_index import (
     EmptyKeywordsError,
     InvertedIndex,
 )
+from .search_document import SearchDocument, SearchField
 from .tokenizer import Tokenizer
 from .tokenizer.map_loader import MapLoader
 
 
 class SearchEngine:
-    """Search string documents with an inverted-index candidate filter."""
+    """Search fielded documents with an inverted-index candidate filter."""
 
     def __init__(
         self,
-        documents: list[str],
+        documents: list[SearchDocument],
         tokenizer: Tokenizer | None = None,
         index: InvertedIndex | None = None,
+        field_weights: dict[SearchField, int] | None = None,
     ) -> None:
         self.documents = list(documents)
         # TODO: Consider set path by environment variable or config file via dotenv
         self.tokenizer = tokenizer or self._default_tokenizer(
             "data/tokenizer/cassotis_tc.txt"
         )
+        self.field_weights = field_weights or {}
+        self.tokenized_field_documents = [
+            {field: self.tokenizer.tokenize(value) for field, value in document.fields}
+            for document in self.documents
+        ]
         self.tokenized_documents = [
-            self.tokenizer.tokenize(document) for document in self.documents
+            [
+                token
+                for field, tokens in field_tokens.items()
+                for _ in range(self.field_weights.get(field, 1))
+                for token in tokens
+            ]
+            for field_tokens in self.tokenized_field_documents
         ]
         indexed_documents = [
-            (str(document_index), tokens)
-            for document_index, tokens in enumerate(self.tokenized_documents)
+            (
+                str(document_index),
+                list(
+                    dict.fromkeys(
+                        token for tokens in field_tokens.values() for token in tokens
+                    )
+                ),
+            )
+            for document_index, field_tokens in enumerate(
+                self.tokenized_field_documents
+            )
         ]
         # TODO: Load index from cache if available, otherwise build and cache it
         self.index = index or InvertedIndex(indexed_documents)
