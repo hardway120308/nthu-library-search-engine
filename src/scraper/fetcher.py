@@ -363,7 +363,7 @@ class BookDetailFetcher(Fetcher):
     async def get_details(self) -> dict[str, str]:
         """Get the book's details from the current page"""
 
-        async def operation() -> dict[str, str]:
+        async def operation() -> tuple[dict[str, str], str | None]:
             details: dict[str, str] = {}
             detail_elements = await self.client.page.locator(
                 "#item-details > div > div"
@@ -376,17 +376,21 @@ class BookDetailFetcher(Fetcher):
             cover_url = await self._get_cover_url_once()
             if cover_url is not None:
                 details["Cover"] = cover_url
-            return details
+            return details, cover_url
 
-        return await self._run_with_retry(
+        details, cover_url = await self._run_with_retry(
             operation, operation_name="book_detail.get_details"
         )
+        if cover_url is None:
+            Logger.info("No cover image found for book %s.", self.book_id)
+        else:
+            Logger.info("Found cover URL for book %s: %s", self.book_id, cover_url)
+        return details
 
     async def _get_cover_url_once(self) -> str | None:
         """Return the primary record's cover URL, excluding Primo's placeholder."""
         record_selector = (
-            "#full-view-container "
-            "[id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+            "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
         )
         record = self.client.page.locator(record_selector).first
         if await record.count() == 0:

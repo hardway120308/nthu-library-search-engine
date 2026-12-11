@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import logging
 from collections.abc import Awaitable, Callable
 from typing import cast
 
@@ -154,8 +155,7 @@ class BookDetailsPage(FakePage):
         if selector == "#item-details > div > div":
             return DetailFieldsLocator()
         assert selector == (
-            "#full-view-container "
-            "[id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+            "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
         )
         return self.record
 
@@ -260,7 +260,10 @@ async def test_search_results_include_titles_and_deduplicate_book_links() -> Non
 
 
 @pytest.mark.asyncio
-async def test_book_details_include_primary_record_cover_url() -> None:
+async def test_book_details_include_primary_record_cover_url(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="scraper.fetcher")
     book_id = "alma-book"
     cover_url = "https://covers.example.test/book.jpg"
     client = FakeClient()
@@ -270,6 +273,9 @@ async def test_book_details_include_primary_record_cover_url() -> None:
     details = await fetcher.get_details()
 
     assert details["Cover"] == cover_url
+    assert f"Found cover URL for book {book_id}: {cover_url}" in [
+        record.getMessage() for record in caplog.records
+    ]
 
 
 @pytest.mark.asyncio
@@ -282,7 +288,9 @@ async def test_book_details_include_primary_record_cover_url() -> None:
 )
 async def test_book_details_omit_missing_or_placeholder_cover(
     image_attributes: dict[str, str | None] | None,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO, logger="scraper.fetcher")
     book_id = "alma-book"
     client = FakeClient()
     client.page = BookDetailsPage(book_id, image_attributes)
@@ -291,6 +299,9 @@ async def test_book_details_omit_missing_or_placeholder_cover(
     details = await fetcher.get_details()
 
     assert "Cover" not in details
+    assert f"No cover image found for book {book_id}." in [
+        record.getMessage() for record in caplog.records
+    ]
 
 
 @pytest.mark.asyncio
