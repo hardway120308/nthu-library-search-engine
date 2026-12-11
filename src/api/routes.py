@@ -39,7 +39,7 @@ def get_search_service():
 def search_books(
     keyword: str | None = None,
     subject: str | None = None,
-    threshold: float | None = Query(default=None, ge=0.0),
+    threshold: float | None = Query(default=None, ge=0.0, le=1.0),
 ):
     query = subject if subject else keyword
     if not query:

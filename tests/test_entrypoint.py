@@ -104,6 +104,7 @@ class DetailFetcher:
             "Author": "Author",
             "Publisher": "Publisher",
             "ISBN": "978-986-123-456-7",
+            "Cover": f"https://covers.example.test/{self.book_id}.jpg",
         }
 
 
@@ -456,10 +457,14 @@ async def test_update_book_details_updates_temporary_records(
     with DatabaseConnection(database_path) as database:
         assert database.raw_conn is not None
         row = database.raw_conn.execute(
-            "SELECT title, isbn FROM books WHERE source_id = ?",
+            "SELECT title, isbn, cover FROM books WHERE source_id = ?",
             ("alma1",),
         ).fetchone()
-    assert row == ("Title alma1", "9789861234567")
+    assert row == (
+        "Title alma1",
+        "9789861234567",
+        "https://covers.example.test/alma1.jpg",
+    )
 
 
 @pytest.mark.asyncio

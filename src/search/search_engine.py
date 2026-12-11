@@ -49,8 +49,8 @@ class SearchEngine:
         """Return matching document indexes and cosine scores."""
         results = []
         try:
-            if threshold is not None and threshold < 0.0:
-                raise ValueError("threshold must be non-negative")
+            if threshold is not None and not 0.0 <= threshold <= 1.0:
+                raise ValueError("threshold must be between 0.0 and 1.0")
 
             query_tokens = self.tokenizer.tokenize(keyword)
             if not query_tokens:

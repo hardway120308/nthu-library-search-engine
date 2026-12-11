@@ -74,6 +74,31 @@ def test_upsert_accepts_nested_book_metadata(tmp_path: Path):
     assert result.subjects == (Subject("Nested subject"),)
 
 
+def test_upsert_accepts_multiple_books_without_covers(tmp_path: Path):
+    with DatabaseConnection(tmp_path / "test.db") as db:
+        db.initialize_schema()
+
+    repo = BookRepository(db)
+    for source_id in ("no-cover-1", "no-cover-2"):
+        assert repo.upsert(
+            Book(
+                source_id=source_id,
+                title=source_id,
+                cover=None,
+                publish_year=2026,
+                summary="",
+                language="unknown",
+                isbn=f"isbn-{source_id}",
+                publisher="Publisher",
+                authors=("Author",),
+                subjects=("Subject",),
+            )
+        )
+
+    assert repo.find_book_by_source_id("no-cover-1").cover is None
+    assert repo.find_book_by_source_id("no-cover-2").cover is None
+
+
 def test_upsert_skips_book_when_constraint_is_violated(tmp_path: Path):
     with DatabaseConnection(tmp_path / "test.db") as db:
         db.initialize_schema()

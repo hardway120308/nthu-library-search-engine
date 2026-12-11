@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TypedDict, TypeVar, cast
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
@@ -17,6 +17,13 @@ ResultT = TypeVar("ResultT")
 TIMEOUT_EXCEPTIONS = (PlaywrightTimeoutError, TimeoutError)
 SCROLL_POLL_INTERVAL_MS = 1000
 SCROLL_STABLE_ROUNDS = 4
+COVER_SOURCE_WAIT_TIMEOUT_MS = 5000
+BOOK_RECORD_SELECTOR = (
+    "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+)
+COVER_SOURCE_SELECTOR = (
+    "img.main-img[ng-src]:not([ng-src='']), img.main-img[src]:not([src=''])"
+)
 
 SCROLL_METRICS_SCRIPT = """() => {
     const root = document.scrollingElement;
@@ -357,13 +364,14 @@ class BookDetailFetcher(Fetcher):
         async def operation() -> None:
             await self._visit(self.get_url())
             await self._wait_for_selector_once("#item-details > div > div", 10000)
+            await self._wait_for_cover_source_once()
 
         await self._run_with_retry(operation, operation_name="book_detail.visit")
 
     async def get_details(self) -> dict[str, str]:
         """Get the book's details from the current page"""
 
-        async def operation() -> dict[str, str]:
+        async def operation() -> tuple[dict[str, str], str | None]:
             details: dict[str, str] = {}
             detail_elements = await self.client.page.locator(
                 "#item-details > div > div"
@@ -372,8 +380,70 @@ class BookDetailFetcher(Fetcher):
                 text = (await detail.inner_text()).split("\n")
                 Logger.warning(text)
                 details[text[0].strip()] = "\n".join(line.strip() for line in text[1:])
-            return details
 
-        return await self._run_with_retry(
+            cover_url = await self._get_cover_url_once()
+            if cover_url is not None:
+                details["Cover"] = cover_url
+            return details, cover_url
+
+        details, cover_url = await self._run_with_retry(
             operation, operation_name="book_detail.get_details"
         )
+        if cover_url is None:
+            Logger.info("No cover image found for book %s.", self.book_id)
+        else:
+            Logger.info("Found cover URL for book %s: %s", self.book_id, cover_url)
+        return details
+
+    async def _get_cover_url_once(self) -> str | None:
+        """Return the primary record's cover URL, excluding Primo's placeholder."""
+        record = self.client.page.locator(BOOK_RECORD_SELECTOR).first
+        if await record.count() == 0:
+            raise ValueError("Could not find the primary full-view record")
+
+        expected_record_id = f"SEARCH_RESULT_RECORDID_{self.book_id}_FULL_VIEW"
+        actual_record_id = await record.get_attribute("id")
+        if actual_record_id != expected_record_id:
+            raise ValueError(
+                f"Expected full-view record {expected_record_id!r}, "
+                f"found {actual_record_id!r}"
+            )
+
+        image = record.locator("img.main-img").first
+        if await image.count() == 0:
+            return None
+
+        image_source = await image.get_attribute("ng-src")
+        if image_source is None:
+            image_source = await image.get_attribute("src")
+        if not image_source:
+            return None
+
+        image_path = urlsplit(image_source).path
+        if image_path.endswith("img/icon_book.png"):
+            return None
+
+        return urljoin(self.show_url(), image_source)
+
+    async def _wait_for_cover_source_once(self) -> None:
+        """Wait briefly for Primo to populate the primary record's image source."""
+        record = self.client.page.locator(BOOK_RECORD_SELECTOR).first
+        if await record.count() == 0:
+            raise ValueError("Could not find the primary full-view record")
+
+        expected_record_id = f"SEARCH_RESULT_RECORDID_{self.book_id}_FULL_VIEW"
+        actual_record_id = await record.get_attribute("id")
+        if actual_record_id != expected_record_id:
+            raise ValueError(
+                f"Expected full-view record {expected_record_id!r}, "
+                f"found {actual_record_id!r}"
+            )
+
+        cover_source = record.locator(COVER_SOURCE_SELECTOR).first
+        try:
+            await cover_source.wait_for(
+                state="attached",
+                timeout=COVER_SOURCE_WAIT_TIMEOUT_MS,
+            )
+        except PlaywrightTimeoutError:
+            return
