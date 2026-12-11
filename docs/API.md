@@ -17,6 +17,10 @@ For each book, only returns the source id, title and the authors of the book
 | parameter name | type | location | required |
 |:---|:---:|:---:|:---:|
 | keyword | string | query | yes |
+| threshold | number | query | no |
+
+`threshold` is an optional finite, non-negative minimum raw BM25 score. BM25
+scores do not have a fixed upper bound.
 
 **example request**:
 ```

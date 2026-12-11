@@ -66,7 +66,8 @@ uv run nthu-library-search-engine update-details \
 
 ### Search the database
 
-Search uses the inverted index, TF-IDF, and cosine similarity ranking:
+Search uses an inverted index and BM25 ranking. BM25 scores have no fixed upper
+bound; an optional `--threshold` is a finite, non-negative minimum raw score:
 
 ```bash
 uv run nthu-library-search-engine search \

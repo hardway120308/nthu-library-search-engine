@@ -1,10 +1,12 @@
-"""Integrated inverted-index and TF-IDF search."""
+"""Integrated inverted-index and BM25 search."""
 
+import math
+
+from .bm25 import BM25
 from .inverted_index.inverted_index import (
     EmptyKeywordsError,
     InvertedIndex,
 )
-from .tf_idf.tf_idf import TFIDF
 from .tokenizer import Tokenizer
 from .tokenizer.map_loader import MapLoader
 
@@ -32,8 +34,7 @@ class SearchEngine:
         ]
         # TODO: Load index from cache if available, otherwise build and cache it
         self.index = index or InvertedIndex(indexed_documents)
-        self.tfidf = TFIDF(self.tokenized_documents)
-        self.tfidf.fit_transform()
+        self.bm25 = BM25(self.tokenized_documents)
 
     def _default_tokenizer(self, path: str) -> Tokenizer:
         vocabulary = MapLoader(path)
@@ -46,11 +47,13 @@ class SearchEngine:
         limit: int | None = None,
         threshold: float | None = None,
     ) -> list[tuple[int, float]]:
-        """Return matching document indexes and cosine scores."""
+        """Return matching document indexes and BM25 scores."""
         results = []
         try:
-            if threshold is not None and not 0.0 <= threshold <= 1.0:
-                raise ValueError("threshold must be between 0.0 and 1.0")
+            if threshold is not None and (
+                not math.isfinite(threshold) or threshold < 0.0
+            ):
+                raise ValueError("threshold must be a finite non-negative number")
 
             query_tokens = self.tokenizer.tokenize(keyword)
             if not query_tokens:
@@ -61,7 +64,7 @@ class SearchEngine:
                 return []
 
             candidate_indexes = {int(document_id) for document_id in candidate_ids}
-            ranked = self.tfidf.search(query_tokens, threshold=threshold)
+            ranked = self.bm25.search(query_tokens, threshold=threshold)
             results = [
                 (document_index, score)
                 for document_index, score in ranked
