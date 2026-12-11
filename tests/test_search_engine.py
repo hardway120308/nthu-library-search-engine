@@ -44,8 +44,9 @@ def test_search_engine_filters_by_cosine_similarity_threshold() -> None:
     ]
 
 
-def test_search_engine_rejects_invalid_cosine_threshold() -> None:
+@pytest.mark.parametrize("threshold", [-0.1, 1.1])
+def test_search_engine_rejects_invalid_cosine_threshold(threshold: float) -> None:
     engine = SearchEngine(["Machine Learning"], Tokenizer(set(), max_length=1))
 
     with pytest.raises(ValueError, match="threshold must be between 0.0 and 1.0"):
-        engine.search("machine", threshold=1.1)
+        engine.search("machine", threshold=threshold)
