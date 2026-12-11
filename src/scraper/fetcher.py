@@ -17,6 +17,13 @@ ResultT = TypeVar("ResultT")
 TIMEOUT_EXCEPTIONS = (PlaywrightTimeoutError, TimeoutError)
 SCROLL_POLL_INTERVAL_MS = 1000
 SCROLL_STABLE_ROUNDS = 4
+COVER_SOURCE_WAIT_TIMEOUT_MS = 5000
+BOOK_RECORD_SELECTOR = (
+    "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+)
+COVER_SOURCE_SELECTOR = (
+    "img.main-img[ng-src]:not([ng-src='']), img.main-img[src]:not([src=''])"
+)
 
 SCROLL_METRICS_SCRIPT = """() => {
     const root = document.scrollingElement;
@@ -357,6 +364,7 @@ class BookDetailFetcher(Fetcher):
         async def operation() -> None:
             await self._visit(self.get_url())
             await self._wait_for_selector_once("#item-details > div > div", 10000)
+            await self._wait_for_cover_source_once()
 
         await self._run_with_retry(operation, operation_name="book_detail.visit")
 
@@ -389,10 +397,7 @@ class BookDetailFetcher(Fetcher):
 
     async def _get_cover_url_once(self) -> str | None:
         """Return the primary record's cover URL, excluding Primo's placeholder."""
-        record_selector = (
-            "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
-        )
-        record = self.client.page.locator(record_selector).first
+        record = self.client.page.locator(BOOK_RECORD_SELECTOR).first
         if await record.count() == 0:
             raise ValueError("Could not find the primary full-view record")
 
@@ -419,3 +424,26 @@ class BookDetailFetcher(Fetcher):
             return None
 
         return urljoin(self.show_url(), image_source)
+
+    async def _wait_for_cover_source_once(self) -> None:
+        """Wait briefly for Primo to populate the primary record's image source."""
+        record = self.client.page.locator(BOOK_RECORD_SELECTOR).first
+        if await record.count() == 0:
+            raise ValueError("Could not find the primary full-view record")
+
+        expected_record_id = f"SEARCH_RESULT_RECORDID_{self.book_id}_FULL_VIEW"
+        actual_record_id = await record.get_attribute("id")
+        if actual_record_id != expected_record_id:
+            raise ValueError(
+                f"Expected full-view record {expected_record_id!r}, "
+                f"found {actual_record_id!r}"
+            )
+
+        cover_source = record.locator(COVER_SOURCE_SELECTOR).first
+        try:
+            await cover_source.wait_for(
+                state="attached",
+                timeout=COVER_SOURCE_WAIT_TIMEOUT_MS,
+            )
+        except PlaywrightTimeoutError:
+            return

@@ -39,6 +39,9 @@ class FakeClient:
     def __init__(self) -> None:
         self.page = FakePage()
 
+    async def goto(self, url: str) -> None:
+        self.page.url = url
+
 
 class ResultLink:
     def __init__(
@@ -100,6 +103,7 @@ class DetailFieldsLocator:
 class DetailImageLocator:
     def __init__(self, attributes: dict[str, str | None] | None) -> None:
         self.attributes = attributes
+        self.wait_calls = 0
 
     @property
     def first(self) -> DetailImageLocator:
@@ -111,6 +115,15 @@ class DetailImageLocator:
     async def get_attribute(self, name: str) -> str | None:
         assert self.attributes is not None
         return self.attributes.get(name)
+
+    async def wait_for(self, *, state: str, timeout: int) -> None:
+        assert state == "attached"
+        assert timeout > 0
+        self.wait_calls += 1
+        if self.attributes is None or not any(
+            self.attributes.get(name) for name in ("ng-src", "src")
+        ):
+            raise PlaywrightTimeoutError("cover source did not appear")
 
 
 class DetailRecordLocator:
@@ -133,7 +146,10 @@ class DetailRecordLocator:
         return self.record_id if name == "id" else None
 
     def locator(self, selector: str) -> DetailImageLocator:
-        assert selector == "img.main-img"
+        assert selector in (
+            "img.main-img",
+            "img.main-img[ng-src]:not([ng-src='']), img.main-img[src]:not([src=''])",
+        )
         return self.image
 
 
@@ -151,11 +167,16 @@ class BookDetailsPage(FakePage):
             image_attributes,
         )
 
+    async def wait_for_selector(self, selector: str, timeout: int) -> None:
+        assert selector == "#item-details > div > div"
+        assert timeout == 10000
+
     def locator(self, selector: str) -> DetailFieldsLocator | DetailRecordLocator:
         if selector == "#item-details > div > div":
             return DetailFieldsLocator()
-        assert selector == (
-            "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+        assert (
+            selector
+            == "#full-view-container [id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
         )
         return self.record
 
@@ -302,6 +323,27 @@ async def test_book_details_omit_missing_or_placeholder_cover(
     assert f"No cover image found for book {book_id}." in [
         record.getMessage() for record in caplog.records
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "image_attributes",
+    [
+        {"ng-src": "https://covers.example.test/book.jpg"},
+        None,
+    ],
+)
+async def test_book_detail_visit_waits_for_cover_source_but_allows_absent_image(
+    image_attributes: dict[str, str | None] | None,
+) -> None:
+    book_id = "alma-book"
+    client = FakeClient()
+    client.page = BookDetailsPage(book_id, image_attributes)
+    fetcher = BookDetailFetcher(cast(WebClient, client), book_id)
+
+    await fetcher.visit()
+
+    assert client.page.record.image.wait_calls == 1
 
 
 @pytest.mark.asyncio
