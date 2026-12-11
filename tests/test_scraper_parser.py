@@ -46,5 +46,14 @@ def test_parse_book_details_uses_unknown_metadata_when_fields_are_empty() -> Non
     book = parse_book_details("empty-id", {})
 
     assert book.title == "empty-id"
+    assert book.cover is None
     assert book.authors == (Author("unknown"),)
     assert book.subjects == (Subject("unknown"),)
+
+
+def test_parse_book_details_preserves_cover_url() -> None:
+    cover_url = "https://covers.example.test/book.jpg"
+
+    book = parse_book_details("cover-id", {"Cover": cover_url})
+
+    assert book.cover == cover_url

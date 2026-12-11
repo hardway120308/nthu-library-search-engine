@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TypedDict, TypeVar, cast
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
@@ -372,8 +372,46 @@ class BookDetailFetcher(Fetcher):
                 text = (await detail.inner_text()).split("\n")
                 Logger.warning(text)
                 details[text[0].strip()] = "\n".join(line.strip() for line in text[1:])
+
+            cover_url = await self._get_cover_url_once()
+            if cover_url is not None:
+                details["Cover"] = cover_url
             return details
 
         return await self._run_with_retry(
             operation, operation_name="book_detail.get_details"
         )
+
+    async def _get_cover_url_once(self) -> str | None:
+        """Return the primary record's cover URL, excluding Primo's placeholder."""
+        record_selector = (
+            "#full-view-container "
+            "[id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+        )
+        record = self.client.page.locator(record_selector).first
+        if await record.count() == 0:
+            raise ValueError("Could not find the primary full-view record")
+
+        expected_record_id = f"SEARCH_RESULT_RECORDID_{self.book_id}_FULL_VIEW"
+        actual_record_id = await record.get_attribute("id")
+        if actual_record_id != expected_record_id:
+            raise ValueError(
+                f"Expected full-view record {expected_record_id!r}, "
+                f"found {actual_record_id!r}"
+            )
+
+        image = record.locator("img.main-img").first
+        if await image.count() == 0:
+            return None
+
+        image_source = await image.get_attribute("ng-src")
+        if image_source is None:
+            image_source = await image.get_attribute("src")
+        if not image_source:
+            return None
+
+        image_path = urlsplit(image_source).path
+        if image_path.endswith("img/icon_book.png"):
+            return None
+
+        return urljoin(self.show_url(), image_source)

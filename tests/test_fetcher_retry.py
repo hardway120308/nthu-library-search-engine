@@ -86,6 +86,80 @@ class SearchResultsPage(FakePage):
         return ResultLinksLocator([link for link in self.links if link.is_title])
 
 
+class DetailTextElement:
+    async def inner_text(self) -> str:
+        return "題名\nTest title"
+
+
+class DetailFieldsLocator:
+    async def all(self) -> list[DetailTextElement]:
+        return [DetailTextElement()]
+
+
+class DetailImageLocator:
+    def __init__(self, attributes: dict[str, str | None] | None) -> None:
+        self.attributes = attributes
+
+    @property
+    def first(self) -> DetailImageLocator:
+        return self
+
+    async def count(self) -> int:
+        return int(self.attributes is not None)
+
+    async def get_attribute(self, name: str) -> str | None:
+        assert self.attributes is not None
+        return self.attributes.get(name)
+
+
+class DetailRecordLocator:
+    def __init__(
+        self,
+        record_id: str,
+        image_attributes: dict[str, str | None] | None,
+    ) -> None:
+        self.record_id = record_id
+        self.image = DetailImageLocator(image_attributes)
+
+    @property
+    def first(self) -> DetailRecordLocator:
+        return self
+
+    async def count(self) -> int:
+        return 1
+
+    async def get_attribute(self, name: str) -> str | None:
+        return self.record_id if name == "id" else None
+
+    def locator(self, selector: str) -> DetailImageLocator:
+        assert selector == "img.main-img"
+        return self.image
+
+
+class BookDetailsPage(FakePage):
+    def __init__(
+        self,
+        book_id: str,
+        image_attributes: dict[str, str | None] | None,
+        *,
+        record_id: str | None = None,
+    ) -> None:
+        self.url = "https://catalog.example.test/discovery/fulldisplay"
+        self.record = DetailRecordLocator(
+            record_id or f"SEARCH_RESULT_RECORDID_{book_id}_FULL_VIEW",
+            image_attributes,
+        )
+
+    def locator(self, selector: str) -> DetailFieldsLocator | DetailRecordLocator:
+        if selector == "#item-details > div > div":
+            return DetailFieldsLocator()
+        assert selector == (
+            "#full-view-container "
+            "[id^='SEARCH_RESULT_RECORDID_'][id$='_FULL_VIEW']"
+        )
+        return self.record
+
+
 class ClickFailLocator:
     @property
     def first(self) -> ClickFailLocator:
@@ -183,6 +257,55 @@ async def test_search_results_include_titles_and_deduplicate_book_links() -> Non
         SearchResult("alma1", "清華大學"),
         SearchResult("alma2", "第二本書"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_book_details_include_primary_record_cover_url() -> None:
+    book_id = "alma-book"
+    cover_url = "https://covers.example.test/book.jpg"
+    client = FakeClient()
+    client.page = BookDetailsPage(book_id, {"ng-src": cover_url, "src": cover_url})
+    fetcher = BookDetailFetcher(cast(WebClient, client), book_id)
+
+    details = await fetcher.get_details()
+
+    assert details["Cover"] == cover_url
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "image_attributes",
+    [
+        None,
+        {"ng-src": "img/icon_book.png", "src": "img/icon_book.png"},
+    ],
+)
+async def test_book_details_omit_missing_or_placeholder_cover(
+    image_attributes: dict[str, str | None] | None,
+) -> None:
+    book_id = "alma-book"
+    client = FakeClient()
+    client.page = BookDetailsPage(book_id, image_attributes)
+    fetcher = BookDetailFetcher(cast(WebClient, client), book_id)
+
+    details = await fetcher.get_details()
+
+    assert "Cover" not in details
+
+
+@pytest.mark.asyncio
+async def test_book_details_reject_cover_from_unexpected_record() -> None:
+    book_id = "alma-book"
+    client = FakeClient()
+    client.page = BookDetailsPage(
+        book_id,
+        {"src": "https://covers.example.test/unrelated.jpg"},
+        record_id="SEARCH_RESULT_RECORDID_other-book_FULL_VIEW",
+    )
+    fetcher = BookDetailFetcher(cast(WebClient, client), book_id)
+
+    with pytest.raises(ValueError, match="Expected full-view record"):
+        await fetcher.get_details()
 
 
 def test_search_and_detail_fetchers_retry_five_attempts_by_default() -> None:
