@@ -44,13 +44,14 @@ class BookSearchService:
             subject_documents,
             tokenizer=self.search_engine.tokenizer,
         )
-        
 
     @staticmethod
-    def _document(book: Book,
+    def _document(
+        book: Book,
         title_weight: int = 3,
         author_weight: int = 2,
-        subject_weight: int = 2,) -> str:
+        subject_weight: int = 2,
+    ) -> str:
         """Combine all configured searchable fields into one document."""
         authors = " ".join(
             author.name if isinstance(author, Author) else author
@@ -77,11 +78,7 @@ class BookSearchService:
         threshold: float | None = None,
         mode: str = "keyword",
     ) -> list[SearchResult]:
-        engine = (
-            self.subject_search_engine
-            if mode == "subject"
-            else self.search_engine
-        )
+        engine = self.subject_search_engine if mode == "subject" else self.search_engine
         return [
             SearchResult(book=self.books[document_index], score=score)
             for document_index, score in engine.search(
@@ -90,6 +87,7 @@ class BookSearchService:
                 threshold=threshold,
             )
         ]
+
     def search_by_subject(
         self,
         subject: str,

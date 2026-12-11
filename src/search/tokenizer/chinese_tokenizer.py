@@ -50,6 +50,8 @@ class ChineseTokenizer:
         fmm_single_words = sum(1 for token in fmm_tokenized if len(token) == 1)
         bmm_single_words = sum(1 for token in bmm_tokenized if len(token) == 1)
         if fmm_single_words != bmm_single_words:
-            return fmm_tokenized if fmm_single_words < bmm_single_words else bmm_tokenized
+            return (
+                fmm_tokenized if fmm_single_words < bmm_single_words else bmm_tokenized
+            )
 
         return bmm_tokenized
