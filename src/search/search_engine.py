@@ -1,20 +1,33 @@
-"""Integrated inverted-index and TF-IDF search."""
+"""Integrated inverted-index and BM25F search."""
 
+import math
+
+from .bm25f import BM25F
 from .inverted_index.inverted_index import (
     EmptyKeywordsError,
     InvertedIndex,
 )
-from .tf_idf.tf_idf import TFIDF
+from .search_document import SearchDocument, SearchField
 from .tokenizer import Tokenizer
 from .tokenizer.map_loader import MapLoader
 
+_DEFAULT_FIELD_WEIGHTS: dict[SearchField, float] = {
+    "title": 1.0,
+    "authors": 1.0,
+    "subjects": 1.0,
+    "summary": 1.0,
+    "publisher": 1.0,
+    "language": 1.0,
+    "isbn": 1.0,
+}
+
 
 class SearchEngine:
-    """Search string documents with an inverted-index candidate filter."""
+    """Search fielded documents with an inverted-index candidate filter."""
 
     def __init__(
         self,
-        documents: list[str],
+        documents: list[SearchDocument],
         tokenizer: Tokenizer | None = None,
         index: InvertedIndex | None = None,
     ) -> None:
@@ -23,17 +36,26 @@ class SearchEngine:
         self.tokenizer = tokenizer or self._default_tokenizer(
             "data/tokenizer/cassotis_tc.txt"
         )
-        self.tokenized_documents = [
-            self.tokenizer.tokenize(document) for document in self.documents
+        self.tokenized_field_documents = [
+            {field: self.tokenizer.tokenize(value) for field, value in document.fields}
+            for document in self.documents
         ]
         indexed_documents = [
-            (str(document_index), tokens)
-            for document_index, tokens in enumerate(self.tokenized_documents)
+            (
+                str(document_index),
+                list(
+                    dict.fromkeys(
+                        token for tokens in field_tokens.values() for token in tokens
+                    )
+                ),
+            )
+            for document_index, field_tokens in enumerate(
+                self.tokenized_field_documents
+            )
         ]
         # TODO: Load index from cache if available, otherwise build and cache it
         self.index = index or InvertedIndex(indexed_documents)
-        self.tfidf = TFIDF(self.tokenized_documents)
-        self.tfidf.fit_transform()
+        self.bm25f = BM25F(self.tokenized_field_documents)
 
     def _default_tokenizer(self, path: str) -> Tokenizer:
         vocabulary = MapLoader(path)
@@ -45,12 +67,15 @@ class SearchEngine:
         keyword: str,
         limit: int | None = None,
         threshold: float | None = None,
+        field_weights: dict[SearchField, float] | None = None,
     ) -> list[tuple[int, float]]:
-        """Return matching document indexes and cosine scores."""
+        """Return matching document indexes and BM25F scores."""
         results = []
         try:
-            if threshold is not None and not 0.0 <= threshold <= 1.0:
-                raise ValueError("threshold must be between 0.0 and 1.0")
+            if threshold is not None and (
+                not math.isfinite(threshold) or threshold < 0.0
+            ):
+                raise ValueError("threshold must be a finite non-negative number")
 
             query_tokens = self.tokenizer.tokenize(keyword)
             if not query_tokens:
@@ -61,7 +86,11 @@ class SearchEngine:
                 return []
 
             candidate_indexes = {int(document_id) for document_id in candidate_ids}
-            ranked = self.tfidf.search(query_tokens, threshold=threshold)
+            ranked = self.bm25f.search(
+                query_tokens,
+                field_weights if field_weights is not None else _DEFAULT_FIELD_WEIGHTS,
+                threshold=threshold,
+            )
             results = [
                 (document_index, score)
                 for document_index, score in ranked

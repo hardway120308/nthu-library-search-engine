@@ -4,8 +4,28 @@ from dataclasses import dataclass
 
 from database.models import Author, Book, Publisher, Subject
 from database.repository import BookRepository
+from search.search_document import SearchDocument, SearchField
 from search.search_engine import SearchEngine
 from search.tokenizer import Tokenizer
+
+KEYWORD_FIELD_WEIGHTS: dict[SearchField, float] = {
+    "title": 2.5,
+    "authors": 1.5,
+    "subjects": 1.0,
+    "summary": 0.5,
+    "publisher": 0.25,
+    "language": 0.25,
+    "isbn": 0.25,
+}
+SUBJECT_FIELD_WEIGHTS: dict[SearchField, float] = {
+    "title": 1.0,
+    "authors": 0.5,
+    "subjects": 2.5,
+    "summary": 0.25,
+    "publisher": 0.25,
+    "language": 0.25,
+    "isbn": 0.25,
+}
 
 
 @dataclass(frozen=True)
@@ -28,7 +48,6 @@ class BookSearchService:
         self.tokenizer = tokenizer
         self.books: list[Book] = []
         self.search_engine: SearchEngine
-        self.subject_search_engine: SearchEngine
         self.refresh()
 
     def refresh(self) -> None:
@@ -36,23 +55,10 @@ class BookSearchService:
         self.books = self.repository.find_all_books()
         documents = [self._document(book) for book in self.books]
         self.search_engine = SearchEngine(documents, tokenizer=self.tokenizer)
-        subject_documents = [
-            self._document(book, title_weight=2, author_weight=1, subject_weight=6)
-            for book in self.books
-        ]
-        self.subject_search_engine = SearchEngine(
-            subject_documents,
-            tokenizer=self.search_engine.tokenizer,
-        )
 
     @staticmethod
-    def _document(
-        book: Book,
-        title_weight: int = 3,
-        author_weight: int = 2,
-        subject_weight: int = 2,
-    ) -> str:
-        """Combine all configured searchable fields into one document."""
+    def _document(book: Book) -> SearchDocument:
+        """Create a field-preserving search document from a book."""
         authors = " ".join(
             author.name if isinstance(author, Author) else author
             for author in book.authors
@@ -66,10 +72,15 @@ class BookSearchService:
             if isinstance(book.publisher, Publisher)
             else book.publisher
         )
-        weighted_title = " ".join([book.title] * title_weight) if book.title else ""
-        weighted_authors = " ".join([authors] * author_weight) if authors else ""
-        weighted_subjects = " ".join([subjects] * subject_weight) if subjects else ""
-        return f"{weighted_title} {weighted_authors} {weighted_subjects} {book.summary} {publisher} {book.language} {book.isbn}"
+        return SearchDocument(
+            title=book.title,
+            authors=authors,
+            subjects=subjects,
+            summary=book.summary,
+            publisher=publisher,
+            language=book.language,
+            isbn=book.isbn,
+        )
 
     def search(
         self,
@@ -78,11 +89,14 @@ class BookSearchService:
         threshold: float | None = None,
         mode: str = "keyword",
     ) -> list[SearchResult]:
-        engine = self.subject_search_engine if mode == "subject" else self.search_engine
+        field_weights = (
+            SUBJECT_FIELD_WEIGHTS if mode == "subject" else KEYWORD_FIELD_WEIGHTS
+        )
         return [
             SearchResult(book=self.books[document_index], score=score)
-            for document_index, score in engine.search(
+            for document_index, score in self.search_engine.search(
                 query,
+                field_weights=field_weights,
                 limit=limit,
                 threshold=threshold,
             )

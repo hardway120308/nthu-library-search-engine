@@ -40,7 +40,7 @@ def add_search_command(subparsers: argparse._SubParsersAction) -> None:
         "--threshold",
         type=float,
         default=None,
-        help="minimum cosine similarity score between 0.0 and 1.0",
+        help="minimum non-negative BM25F score (no fixed upper bound)",
     )
     search_parser.add_argument(
         "--tokenizer-vocabulary",
