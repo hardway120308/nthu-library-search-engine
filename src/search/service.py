@@ -8,23 +8,23 @@ from search.search_document import SearchDocument, SearchField
 from search.search_engine import SearchEngine
 from search.tokenizer import Tokenizer
 
-KEYWORD_FIELD_WEIGHTS: dict[SearchField, int] = {
-    "title": 3,
-    "authors": 2,
-    "subjects": 2,
-    "summary": 1,
-    "publisher": 1,
-    "language": 1,
-    "isbn": 1,
+KEYWORD_FIELD_WEIGHTS: dict[SearchField, float] = {
+    "title": 2.5,
+    "authors": 1.5,
+    "subjects": 1.0,
+    "summary": 0.5,
+    "publisher": 0.25,
+    "language": 0.25,
+    "isbn": 0.25,
 }
-SUBJECT_FIELD_WEIGHTS: dict[SearchField, int] = {
-    "title": 2,
-    "authors": 1,
-    "subjects": 6,
-    "summary": 1,
-    "publisher": 1,
-    "language": 1,
-    "isbn": 1,
+SUBJECT_FIELD_WEIGHTS: dict[SearchField, float] = {
+    "title": 1.0,
+    "authors": 0.5,
+    "subjects": 2.5,
+    "summary": 0.25,
+    "publisher": 0.25,
+    "language": 0.25,
+    "isbn": 0.25,
 }
 
 
@@ -48,23 +48,13 @@ class BookSearchService:
         self.tokenizer = tokenizer
         self.books: list[Book] = []
         self.search_engine: SearchEngine
-        self.subject_search_engine: SearchEngine
         self.refresh()
 
     def refresh(self) -> None:
         """Reload books from the database and rebuild the in-memory index."""
         self.books = self.repository.find_all_books()
         documents = [self._document(book) for book in self.books]
-        self.search_engine = SearchEngine(
-            documents,
-            tokenizer=self.tokenizer,
-            field_weights=KEYWORD_FIELD_WEIGHTS,
-        )
-        self.subject_search_engine = SearchEngine(
-            documents,
-            tokenizer=self.search_engine.tokenizer,
-            field_weights=SUBJECT_FIELD_WEIGHTS,
-        )
+        self.search_engine = SearchEngine(documents, tokenizer=self.tokenizer)
 
     @staticmethod
     def _document(book: Book) -> SearchDocument:
@@ -99,11 +89,14 @@ class BookSearchService:
         threshold: float | None = None,
         mode: str = "keyword",
     ) -> list[SearchResult]:
-        engine = self.subject_search_engine if mode == "subject" else self.search_engine
+        field_weights = (
+            SUBJECT_FIELD_WEIGHTS if mode == "subject" else KEYWORD_FIELD_WEIGHTS
+        )
         return [
             SearchResult(book=self.books[document_index], score=score)
-            for document_index, score in engine.search(
+            for document_index, score in self.search_engine.search(
                 query,
+                field_weights=field_weights,
                 limit=limit,
                 threshold=threshold,
             )

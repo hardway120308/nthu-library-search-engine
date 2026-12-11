@@ -84,3 +84,48 @@ def test_book_search_service_searches_database_books_and_returns_scores(
 
     service.refresh()
     assert repository.find_all_books_calls == 2
+
+
+def test_book_search_service_uses_mode_specific_bm25f_field_weights(
+    tmp_path: Path,
+) -> None:
+    with DatabaseConnection(tmp_path / "library.db") as database:
+        database.initialize_schema()
+
+    repository = BookRepository(database)
+    repository.upsert(
+        Book(
+            source_id="title-match",
+            title="topic",
+            cover=None,
+            publish_year=2026,
+            summary="",
+            language="en",
+            isbn="isbn-1",
+            publisher="press",
+            authors=(),
+            subjects=("other",),
+        )
+    )
+    repository.upsert(
+        Book(
+            source_id="subject-match",
+            title="other",
+            cover=None,
+            publish_year=2025,
+            summary="",
+            language="en",
+            isbn="isbn-2",
+            publisher="press",
+            authors=(),
+            subjects=("topic",),
+        )
+    )
+
+    service = BookSearchService(repository, Tokenizer(set(), max_length=1))
+
+    keyword_results = service.search("topic")
+    subject_results = service.search("topic", mode="subject")
+
+    assert keyword_results[0].book.source_id == "title-match"
+    assert subject_results[0].book.source_id == "subject-match"

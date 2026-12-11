@@ -43,7 +43,7 @@ def search_books(
         default=None,
         ge=0.0,
         allow_inf_nan=False,
-        description="Minimum non-negative raw BM25 score; no fixed upper bound.",
+        description="Minimum non-negative raw BM25F score; no fixed upper bound.",
     ),
 ):
     query = subject if subject else keyword

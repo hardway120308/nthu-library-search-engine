@@ -2,8 +2,7 @@ import math
 
 import pytest
 
-from search.bm25 import BM25
-from search.search_document import SearchDocument, SearchField
+from search.search_document import SearchDocument
 from search.search_engine import SearchEngine
 from search.tokenizer import Tokenizer
 
@@ -21,7 +20,7 @@ def test_search_engine_tokenizes_documents_and_ranks_matching_documents() -> Non
 
     results = engine.search("清華圖書館")
 
-    assert engine.tokenized_documents == [
+    assert [document["title"] for document in engine.tokenized_field_documents] == [
         ["清華", "大學", "圖書館"],
         ["清華", "大學"],
         ["國立", "大學"],
@@ -42,7 +41,7 @@ def test_search_engine_ignores_english_case() -> None:
         tokenizer,
     )
 
-    assert engine.tokenized_documents == [
+    assert [document["title"] for document in engine.tokenized_field_documents] == [
         ["machine", "learning"],
         ["data", "science"],
     ]
@@ -81,7 +80,7 @@ def test_search_engine_rejects_invalid_bm25_threshold(threshold: float) -> None:
         engine.search("machine", threshold=threshold)
 
 
-def test_search_engine_unions_field_tokens_and_preserves_legacy_bm25_scores() -> None:
+def test_search_engine_indexes_unique_union_of_field_tokens() -> None:
     tokenizer = Tokenizer(set(), max_length=1)
     documents = [
         SearchDocument(
@@ -103,32 +102,12 @@ def test_search_engine_unions_field_tokens_and_preserves_legacy_bm25_scores() ->
             isbn="isbn-1",
         ),
     ]
-    field_weights: dict[SearchField, int] = {
-        "title": 3,
-        "authors": 2,
-        "subjects": 2,
-        "summary": 1,
-        "publisher": 1,
-        "language": 1,
-        "isbn": 1,
-    }
-    legacy_documents = [
-        "database database database database database catalog catalog index press en isbn-0",
-        "python python python Grace Grace catalog catalog database press en isbn-1",
-    ]
-    engine = SearchEngine(
-        documents,
-        tokenizer,
-        field_weights=field_weights,
-    )
-
-    expected_scorer = BM25(
-        [tokenizer.tokenize(document) for document in legacy_documents]
-    )
-    expected_scores = expected_scorer.search(tokenizer.tokenize("database"))
+    engine = SearchEngine(documents, tokenizer)
 
     assert engine.index.table["database"] == ["0", "1"]
-    assert engine.tokenized_documents == [
-        tokenizer.tokenize(document) for document in legacy_documents
-    ]
-    assert engine.search("database") == expected_scores
+    assert engine.index.table["catalog"] == ["0", "1"]
+    assert engine.tokenized_field_documents[0]["title"] == ["database"]
+    assert engine.tokenized_field_documents[0]["authors"] == ["database"]
+    results = engine.search("database")
+    assert [index for index, _ in results] == [0, 1]
+    assert all(score > 0 for _, score in results)

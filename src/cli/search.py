@@ -40,7 +40,7 @@ def add_search_command(subparsers: argparse._SubParsersAction) -> None:
         "--threshold",
         type=float,
         default=None,
-        help="minimum non-negative BM25 score (no fixed upper bound)",
+        help="minimum non-negative BM25F score (no fixed upper bound)",
     )
     search_parser.add_argument(
         "--tokenizer-vocabulary",

@@ -1,8 +1,8 @@
-"""Integrated inverted-index and BM25 search."""
+"""Integrated inverted-index and BM25F search."""
 
 import math
 
-from .bm25 import BM25
+from .bm25f import BM25F
 from .inverted_index.inverted_index import (
     EmptyKeywordsError,
     InvertedIndex,
@@ -10,6 +10,16 @@ from .inverted_index.inverted_index import (
 from .search_document import SearchDocument, SearchField
 from .tokenizer import Tokenizer
 from .tokenizer.map_loader import MapLoader
+
+_DEFAULT_FIELD_WEIGHTS: dict[SearchField, float] = {
+    "title": 1.0,
+    "authors": 1.0,
+    "subjects": 1.0,
+    "summary": 1.0,
+    "publisher": 1.0,
+    "language": 1.0,
+    "isbn": 1.0,
+}
 
 
 class SearchEngine:
@@ -20,26 +30,15 @@ class SearchEngine:
         documents: list[SearchDocument],
         tokenizer: Tokenizer | None = None,
         index: InvertedIndex | None = None,
-        field_weights: dict[SearchField, int] | None = None,
     ) -> None:
         self.documents = list(documents)
         # TODO: Consider set path by environment variable or config file via dotenv
         self.tokenizer = tokenizer or self._default_tokenizer(
             "data/tokenizer/cassotis_tc.txt"
         )
-        self.field_weights = field_weights or {}
         self.tokenized_field_documents = [
             {field: self.tokenizer.tokenize(value) for field, value in document.fields}
             for document in self.documents
-        ]
-        self.tokenized_documents = [
-            [
-                token
-                for field, tokens in field_tokens.items()
-                for _ in range(self.field_weights.get(field, 1))
-                for token in tokens
-            ]
-            for field_tokens in self.tokenized_field_documents
         ]
         indexed_documents = [
             (
@@ -56,7 +55,7 @@ class SearchEngine:
         ]
         # TODO: Load index from cache if available, otherwise build and cache it
         self.index = index or InvertedIndex(indexed_documents)
-        self.bm25 = BM25(self.tokenized_documents)
+        self.bm25f = BM25F(self.tokenized_field_documents)
 
     def _default_tokenizer(self, path: str) -> Tokenizer:
         vocabulary = MapLoader(path)
@@ -68,8 +67,9 @@ class SearchEngine:
         keyword: str,
         limit: int | None = None,
         threshold: float | None = None,
+        field_weights: dict[SearchField, float] | None = None,
     ) -> list[tuple[int, float]]:
-        """Return matching document indexes and BM25 scores."""
+        """Return matching document indexes and BM25F scores."""
         results = []
         try:
             if threshold is not None and (
@@ -86,7 +86,11 @@ class SearchEngine:
                 return []
 
             candidate_indexes = {int(document_id) for document_id in candidate_ids}
-            ranked = self.bm25.search(query_tokens, threshold=threshold)
+            ranked = self.bm25f.search(
+                query_tokens,
+                field_weights if field_weights is not None else _DEFAULT_FIELD_WEIGHTS,
+                threshold=threshold,
+            )
             results = [
                 (document_index, score)
                 for document_index, score in ranked

@@ -66,8 +66,18 @@ uv run nthu-library-search-engine update-details \
 
 ### Search the database
 
-Search uses an inverted index and BM25 ranking. BM25 scores have no fixed upper
-bound; an optional `--threshold` is a finite, non-negative minimum raw score:
+Search uses an inverted index and field-aware BM25F ranking. Keyword and subject
+search use separate title/author/subject field-weight profiles. BM25F scores
+have no fixed upper bound; an optional `--threshold` is a finite, non-negative
+minimum raw score:
+
+- Keyword weights: title 2.5, authors 1.5, subjects 1.0, summary 0.5, and
+  publisher/language/ISBN 0.25 each.
+- Subject weights: title 1.0, authors 0.5, subjects 2.5, and summary,
+  publisher, language, and ISBN 0.25 each.
+- Scoring uses `k1=1.5`, shared `b=0.75`, and per-field average document
+  lengths. These initial weights are provisional and have not been calibrated
+  against relevance judgments.
 
 ```bash
 uv run nthu-library-search-engine search \
