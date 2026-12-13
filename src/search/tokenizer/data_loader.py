@@ -1,0 +1,18 @@
+import opencc
+from datasets import Dataset, load_dataset
+
+
+class DataLoader:
+    def __init__(self):
+        self.converter = opencc.OpenCC("s2twp")
+
+    def to_traditional(self, data: dict[str]) -> dict[str]:
+        data["tokens"] = list(self.converter.convert(''.join(data["tokens"])))
+
+        return data
+
+    def load(self) -> Dataset:
+        ds = load_dataset("unimelb-nlp/wikiann", "zh", split="train")
+        traditional_ds = ds.map(self.to_traditional)
+
+        return traditional_ds
