@@ -1,18 +1,14 @@
 """FastAPI route template."""
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from api.schemas import DetailedBookResponse, ShortBookResponse
 from database.connection import DatabaseConnection
 from database.repository import BookRepository
 from search.service import BookSearchService
-from search.tokenizer import Tokenizer
-from search.tokenizer.map_loader import MapLoader
 
 
 def create_router():
-    # TODO: 建立 APIRouter。
-    # TODO: 註冊 health、book detail、statistics 與 search routes。
     api_router = APIRouter()
     api_router.add_api_route(
         path="/api/search",
@@ -31,12 +27,12 @@ def create_router():
     return api_router
 
 
-def get_search_service():
-    # TODO: 建立或取得 BookSearchService dependency。
-    raise NotImplementedError
+def get_search_service(request: Request) -> BookSearchService:
+    return request.app.state.search_service_cache.get_service()
 
 
 def search_books(
+    request: Request,
     keyword: str | None = None,
     subject: str | None = None,
     threshold: float | None = Query(
@@ -50,11 +46,7 @@ def search_books(
     if not query:
         return []
     mode = "subject" if subject else "keyword"
-    vocabulary = MapLoader("data/tokenizer/cassotis_tc.txt")
-    tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
-    conn = DatabaseConnection("data/library.db")
-    repo = BookRepository(conn)
-    service = BookSearchService(repo, tokenizer)
+    service = get_search_service(request)
     results = service.search(query, threshold=threshold, mode=mode)
     books = [res.book for res in results]
 
