@@ -21,8 +21,13 @@ class TrainHMM:
         status_character_cnt = Counter()
         for data in self.ds:
             bio = self.get_bio_data(data["ner_tags"])
-
             token_length = len(data["tokens"])
+            for i in range(1, token_length):
+                if bio[i - 1] == 0 and bio[i] == 2:
+                    bio[i - 1] = 1
+
+                transition_cnt[bio[i - 1]][bio[i]] += 1
+
             first_status[bio[0]] += 1
             not_last_status_cnt.update(bio[:-1])
             status_cnt.update(bio)
@@ -31,8 +36,6 @@ class TrainHMM:
                 for status, token in zip(bio, data["tokens"])
             )
 
-            for i in range(1, token_length):
-                transition_cnt[bio[i - 1]][bio[i]] += 1
 
         initial_p = [cnt / self.ds_length for cnt in first_status]
 
@@ -51,7 +54,7 @@ class TrainHMM:
             for (status, token), value in status_character_cnt.items()
         }
         for i in range(n):
-            emission_p[f"unknown{i}"] = alpha / (status_cnt[i] + (character_cnt[i] + 1) * alpha)
+            emission_p[(i, "unknown")] = alpha / (status_cnt[i] + (character_cnt[i] + 1) * alpha)
 
         return initial_p, transition_p, emission_p
 
