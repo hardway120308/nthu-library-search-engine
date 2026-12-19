@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from api.search_state import SearchServiceCache
 from database.connection import DatabaseConnection
 from database.models import Book
 from database.repository import BookRepository
@@ -129,3 +130,62 @@ def test_book_search_service_uses_mode_specific_bm25f_field_weights(
 
     assert keyword_results[0].book.source_id == "title-match"
     assert subject_results[0].book.source_id == "subject-match"
+
+
+def test_search_service_cache_rebuilds_only_after_database_changes(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "library.db"
+    with DatabaseConnection(database_path) as database:
+        database.initialize_schema()
+
+    repository = CountingBookRepository(DatabaseConnection(database_path))
+    repository.upsert(
+        Book(
+            source_id="book-1",
+            title="before update",
+            cover=None,
+            publish_year=2026,
+            summary="",
+            language="en",
+            isbn="isbn-1",
+            publisher="publisher-1",
+            authors=("author-1",),
+            subjects=("subject-1",),
+        )
+    )
+    cache = SearchServiceCache(
+        repository,
+        Tokenizer(set(), max_length=1),
+        database_path,
+    )
+    try:
+        service = cache.get_service()
+        assert cache.get_service() is service
+        assert repository.find_all_books_calls == 1
+
+        repository.upsert(
+            Book(
+                source_id="book-1",
+                title="after update",
+                cover=None,
+                publish_year=2026,
+                summary="",
+                language="en",
+                isbn="isbn-1",
+                publisher="publisher-1",
+                authors=("author-1",),
+                subjects=("subject-1",),
+            )
+        )
+
+        refreshed_service = cache.get_service()
+        assert refreshed_service is not service
+        assert repository.find_all_books_calls == 2
+        assert [
+            result.book.source_id for result in refreshed_service.search("after")
+        ] == ["book-1"]
+        assert cache.get_service() is refreshed_service
+        assert repository.find_all_books_calls == 2
+    finally:
+        cache.close()

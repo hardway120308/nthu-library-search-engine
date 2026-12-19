@@ -134,6 +134,10 @@ Run the following command in project root directory.
 python src/api/main.py
 ```
 
+The API keeps the search index in memory and checks SQLite for committed data
+changes on each search request. It rebuilds the index only after searchable
+data changes.
+
 ### Run Web Server
 
 First, create a web server in project root directory.
