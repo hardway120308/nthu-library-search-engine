@@ -68,6 +68,28 @@ def test_bm25f_handles_empty_fields_and_repeated_query_terms() -> None:
     assert repeated_term[0] == pytest.approx(2 * single_term[0])
 
 
+def test_bm25f_scores_only_candidates_without_changing_results() -> None:
+    scorer = BM25F(
+        [
+            {"title": ["term"], "summary": ["other"]},
+            {"title": ["term"], "summary": []},
+            {"title": ["term"], "summary": []},
+            {"title": ["unrelated"], "summary": []},
+        ]
+    )
+    weights: dict[SearchField, float] = {"title": 2.0, "summary": 0.5}
+    candidates = {2, 1, 3}
+
+    full_scan_results = scorer.search(["term"], weights)
+    expected = [result for result in full_scan_results if result[0] in candidates]
+
+    actual = scorer.search(["term"], weights, candidate_indexes=candidates)
+
+    assert actual == expected
+    assert [index for index, _ in actual] == [1, 2]
+    assert actual[0][1] == actual[1][1]
+
+
 @pytest.mark.parametrize("weight", [-0.1, float("inf"), float("nan")])
 def test_bm25f_rejects_invalid_field_weights(weight: float) -> None:
     scorer = BM25F([{"title": ["term"]}])

@@ -90,12 +90,9 @@ class SearchEngine:
                 query_tokens,
                 field_weights if field_weights is not None else _DEFAULT_FIELD_WEIGHTS,
                 threshold=threshold,
+                candidate_indexes=candidate_indexes,
             )
-            results = [
-                (document_index, score)
-                for document_index, score in ranked
-                if document_index in candidate_indexes
-            ]
+            results = ranked
 
             if limit is not None:
                 if limit < 0:

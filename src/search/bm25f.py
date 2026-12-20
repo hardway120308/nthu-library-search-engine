@@ -1,5 +1,6 @@
 import math
 from collections import Counter, defaultdict
+from collections.abc import Set as AbstractSet
 
 from .search_document import SearchField
 
@@ -61,8 +62,10 @@ class BM25F:
         field_weights: dict[SearchField, float],
         limit: int | None = None,
         threshold: float | None = None,
+        *,
+        candidate_indexes: AbstractSet[int] | None = None,
     ) -> list[tuple[int, float]]:
-        """Return document indexes ranked by BM25F score."""
+        """Return BM25F-ranked documents, optionally limited to candidate indexes."""
         if threshold is not None and (not math.isfinite(threshold) or threshold < 0.0):
             raise ValueError("threshold must be a finite non-negative number")
         if any(
@@ -75,7 +78,13 @@ class BM25F:
 
         query_frequencies = Counter(query)
         scored: list[tuple[int, float]] = []
-        for index, field_frequencies in enumerate(self.document_term_frequencies):
+        document_indexes = (
+            range(len(self.document_term_frequencies))
+            if candidate_indexes is None
+            else candidate_indexes
+        )
+        for index in document_indexes:
+            field_frequencies = self.document_term_frequencies[index]
             score = 0.0
             for token, query_frequency in query_frequencies.items():
                 inverse_document_frequency = self.inverse_document_frequencies.get(
