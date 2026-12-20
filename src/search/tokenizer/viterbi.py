@@ -55,7 +55,6 @@ class NameExtractor:
 
     def extract(self):
         status = self.mark_status()
-        print(status)
         name = []
         pieces = []
         i = 0

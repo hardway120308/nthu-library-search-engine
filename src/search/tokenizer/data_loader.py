@@ -9,7 +9,6 @@ class DataLoader:
     def to_traditional(self, data: dict[str]) -> dict[str]:
         assert len(data["tokens"]) == len(data["ner_tags"])
         data["tokens"] = [self.converter.convert(token) for token in data["tokens"]]
-        #data["tokens"] = list(self.converter.convert(''.join(data["tokens"])))
 
         return data
 
