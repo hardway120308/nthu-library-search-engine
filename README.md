@@ -98,6 +98,14 @@ uv run nthu-library-search-engine download-tokenizer-vocabulary
 
 Use `--source-url`, `--download-path`, and `--output` to override the defaults.
 
+### Train parameters for Viterbi algorithm
+
+```bash
+python src/search/tokenizer/train.py
+```
+
+This command will calculate parameters for name recognition in tokenizer
+
 ## Help
 
 Show all commands and options:
