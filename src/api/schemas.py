@@ -43,6 +43,7 @@ class ShortBookResponse(BaseModel):
     source_id: str
     title: str
     authors: list[AuthorResponse]
+    cover: str | None = None
 
 
 class StatisticsResponse:
