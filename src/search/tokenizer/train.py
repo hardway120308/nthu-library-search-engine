@@ -32,29 +32,38 @@ class TrainHMM:
             not_last_status_cnt.update(bio[:-1])
             status_cnt.update(bio)
             status_character_cnt.update(
-                (status, token)
-                for status, token in zip(bio, data["tokens"])
+                (status, token) for status, token in zip(bio, data["tokens"])
             )
-
 
         initial_p = [cnt / self.ds_length for cnt in first_status]
 
         transition_p = [
             [transition_cnt[i][j] / not_last_status_cnt[i] for j in range(n)]
-           for i in range(n)
+            for i in range(n)
         ]
 
         alpha = 1
         character_cnt = [
-            len([char for (status, char), _ in status_character_cnt.items() if status == i])
+            len(
+                [
+                    char
+                    for (status, char), _ in status_character_cnt.items()
+                    if status == i
+                ]
+            )
             for i in range(n)
         ]
         emission_p = {
-            (status, token): ((value + alpha) / (status_cnt[status] + (character_cnt[status] + 1) * alpha))
+            (status, token): (
+                (value + alpha)
+                / (status_cnt[status] + (character_cnt[status] + 1) * alpha)
+            )
             for (status, token), value in status_character_cnt.items()
         }
         for i in range(n):
-            emission_p[(i, "unknown")] = alpha / (status_cnt[i] + (character_cnt[i] + 1) * alpha)
+            emission_p[(i, "unknown")] = alpha / (
+                status_cnt[i] + (character_cnt[i] + 1) * alpha
+            )
 
         return initial_p, transition_p, emission_p
 
@@ -66,15 +75,16 @@ class TrainHMM:
         params = {
             "initial_p": initial_p,
             "transition_p": transition_p,
-            "emission_p": encoded_emission_p
+            "emission_p": encoded_emission_p,
         }
-        with open("data/tokenizer/parameters.txt", 'w') as f:
+        with open("data/tokenizer/parameters.txt", "w") as f:
             json.dump(params, f, ensure_ascii=False, indent=2)
 
     def get_param(self):
         initial_p, transition_p, emission_p = self.calculate()
 
         self.store(initial_p, transition_p, emission_p)
+
 
 if __name__ == "__main__":
     train = TrainHMM()
