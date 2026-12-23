@@ -7,7 +7,7 @@ class NameExtractor:
         self.initial_p, self.transition_p, self.emission_p = self.get_params()
 
     def get_params(self):
-        with open("data/tokenizer/parameters.txt", 'r') as f:
+        with open("data/tokenizer/parameters.txt", "r") as f:
             params = json.load(f)
 
         decoded_emission_p = {
@@ -15,10 +15,7 @@ class NameExtractor:
             for key, value in params["emission_p"].items()
         }
 
-        initial_p = [
-            math.log(p) if p > 0 else -math.inf
-            for p in params["initial_p"]
-        ]
+        initial_p = [math.log(p) if p > 0 else -math.inf for p in params["initial_p"]]
         transition_p = [
             [math.log(p) if p > 0 else -math.inf for p in l]
             for l in params["transition_p"]
@@ -39,10 +36,14 @@ class NameExtractor:
 
         for t in range(1, length):
             for j in range(3):
-                back[t][j], cur_status_p = max(((i, path[t - 1][i] + self.transition_p[i][j]) for i in range(3)), \
-                                               key=lambda p: p[1])
+                back[t][j], cur_status_p = max(
+                    ((i, path[t - 1][i] + self.transition_p[i][j]) for i in range(3)),
+                    key=lambda p: p[1],
+                )
 
-                path[t][j] = cur_status_p + self.get_emission_p(self.emission_p, j, keyword[t])
+                path[t][j] = cur_status_p + self.get_emission_p(
+                    self.emission_p, j, keyword[t]
+                )
 
         status = [max((i for i in range(3)), key=lambda i: path[-1][i])]
         for t in range(length - 1, 0, -1):

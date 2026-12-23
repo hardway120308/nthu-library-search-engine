@@ -182,12 +182,51 @@ async def _crawl_keyword(
     on_results: Callable[[Sequence[SearchResult]], None] | None = None,
 ) -> int:
     """Fetch every result page for a keyword and persist its book IDs."""
-    await fetcher.visit(keyword)
+    try:
+        await fetcher.visit(keyword)
+    except (PlaywrightError, TimeoutError, ValueError) as error:
+        Logger.warning(
+            "Could not open keyword %r (%s); continuing with the next keyword.",
+            keyword,
+            error,
+        )
+        return 0
+
     page_number = 1
     pages_crawled = 0
 
     while True:
-        results = await fetcher.get_results()
+        try:
+            results = await fetcher.get_results()
+        except (PlaywrightError, TimeoutError, ValueError) as error:
+            Logger.warning(
+                "Could not read keyword %r page %d (%s); trying the next page.",
+                keyword,
+                page_number,
+                error,
+            )
+            try:
+                has_next_page = await fetcher.next_page()
+            except (PlaywrightError, TimeoutError, ValueError) as next_error:
+                Logger.warning(
+                    "Could not advance past keyword %r page %d (%s); "
+                    "continuing with the next keyword.",
+                    keyword,
+                    page_number,
+                    next_error,
+                )
+                break
+            if not has_next_page:
+                Logger.warning(
+                    "No next page after failed keyword %r page %d; "
+                    "continuing with the next keyword.",
+                    keyword,
+                    page_number,
+                )
+                break
+            page_number += 1
+            continue
+
         if not results:
             Logger.info(
                 "No book IDs found for keyword %r on page %d; stopping.",
@@ -209,14 +248,25 @@ async def _crawl_keyword(
             len(results),
             len(unique_book_ids),
         )
-        page_number += 1
 
-        if not await fetcher.next_page():
+        try:
+            has_next_page = await fetcher.next_page()
+        except (PlaywrightError, TimeoutError, ValueError) as error:
+            Logger.warning(
+                "Could not advance past keyword %r page %d (%s); "
+                "continuing with the next keyword.",
+                keyword,
+                page_number,
+                error,
+            )
+            break
+        if not has_next_page:
             Logger.info(
                 "Could not click the next page for keyword %r; stopping.",
                 keyword,
             )
             break
+        page_number += 1
 
     return pages_crawled
 

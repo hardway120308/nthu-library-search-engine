@@ -22,4 +22,3 @@ class Tokenizer:
                 tokenized.append(chop)
 
         return tokenized
-

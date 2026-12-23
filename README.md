@@ -90,6 +90,42 @@ uv run nthu-library-search-engine search \
 The search command uses `data/tokenizer/cassotis_tc.txt` by default. Override
 the vocabulary file with `--tokenizer-vocabulary`.
 
+### Benchmark search performance
+
+Run the reproducible benchmark from the project root:
+
+```bash
+uv run benchmark
+```
+
+By default, it derives 1,000 selective search terms from the current SQLite
+index using seed `42`, then measures the same workload through the in-process
+search service, CLI, HTTP API, and local browser UI.
+
+The command also reports the database book count and file size, unique indexed
+terms and postings, tokenizer and index-build time, cold API startup, API and
+static-server RSS, warm API latency, and an isolated SQLite data-version
+rebuild check. A SQLite snapshot keeps all measurements consistent if the
+source database changes during the run; the rebuild check uses a second
+temporary copy and does not modify `data/library.db`. The CLI measurement is
+one cold, one-query process invocation and is reported separately from the
+warmed 1,000-query comparisons.
+Retrieval accuracy is not scored; no relevance labels are available.
+Progress is logged for each benchmark phase and every 100 queries.
+
+Playwright Chromium is required for browser timings. Keep ports 8000 and 5500
+free; these are the same ports used by `start.sh`. To change the database,
+query count, seed, or output directory:
+
+```bash
+uv run benchmark --database data/library.db --queries 1000 --seed 42 \
+  --output benchmark/results
+```
+
+Reports are written to `benchmark/results/` as `report.md`, `results.json`,
+`latencies.csv`, and `workload.txt`. The exact workload and its SHA-256 are
+included for reproducibility.
+
 ### Prepare tokenizer vocabulary
 
 ```bash
