@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import pytest
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from database.connection import DatabaseConnection
 from scraper import entrypoint
@@ -183,6 +184,72 @@ async def test_crawl_book_ids_searches_each_keyword(
 
     assert result.pages_crawled == 4
     assert KeywordFetcher.keywords == ["python", "database"]
+
+
+@pytest.mark.asyncio
+async def test_crawl_skips_failed_keyword_or_page_and_continues(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class RecoveringFetcher:
+        def __init__(self, client: FakeClient) -> None:
+            self.keyword = ""
+            self.page_index = 0
+
+        async def visit(self, keyword: str) -> None:
+            self.keyword = keyword
+            self.page_index = 0
+            if keyword == "visit-fails":
+                raise PlaywrightTimeoutError("result page did not load")
+
+        async def get_results(self) -> list[SearchResult]:
+            if self.keyword == "page-recovers" and self.page_index == 0:
+                raise PlaywrightTimeoutError("result selector timed out")
+            if self.keyword == "no-next":
+                raise PlaywrightTimeoutError("result selector timed out")
+            return [SearchResult(f"alma-{self.keyword}", self.keyword)]
+
+        async def next_page(self) -> bool:
+            if self.keyword == "page-recovers" and self.page_index == 0:
+                self.page_index = 1
+                return True
+            if self.keyword == "advance-fails":
+                raise PlaywrightTimeoutError("next page did not load")
+            return False
+
+    client = FakeClient()
+    monkeypatch.setattr(entrypoint, "SearchListFetcher", RecoveringFetcher)
+    caplog.set_level(logging.WARNING, logger=entrypoint.Logger.name)
+    output_path = tmp_path / "book_ids.txt"
+
+    result = await entrypoint.crawl_book_ids(
+        output_path,
+        keywords=["visit-fails", "page-recovers", "no-next", "advance-fails", "good"],
+        client_factory=lambda: client,
+    )
+
+    assert result.pages_crawled == 3
+    assert result.book_ids_found == 3
+    assert output_path.read_text(encoding="utf-8") == (
+        "alma-page-recovers\nalma-advance-fails\nalma-good\n"
+    )
+    messages = [record.getMessage() for record in caplog.records]
+    assert any(
+        "Could not open keyword 'visit-fails'" in message for message in messages
+    )
+    assert any(
+        "Could not read keyword 'page-recovers' page 1" in message
+        for message in messages
+    )
+    assert any(
+        "No next page after failed keyword 'no-next'" in message for message in messages
+    )
+    assert any(
+        "Could not advance past keyword 'advance-fails'" in message
+        for message in messages
+    )
+    assert client.closed
 
 
 @pytest.mark.asyncio
