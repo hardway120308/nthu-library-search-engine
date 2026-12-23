@@ -1,7 +1,7 @@
 import json
 from collections import Counter
 
-from data_loader import DataLoader
+from .data_loader import DataLoader
 
 
 class TrainHMM:

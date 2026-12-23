@@ -23,6 +23,7 @@ class FakePage:
         self.reload_count = 0
         self.wait_for_selector_calls = 0
         self.timeout_calls = 0
+        self.url = ""
 
     async def reload(self) -> None:
         self.reload_count += 1
