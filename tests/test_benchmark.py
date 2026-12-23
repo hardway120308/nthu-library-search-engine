@@ -1,9 +1,11 @@
 import csv
 import json
+import logging
 from pathlib import Path
 
 import pytest
 
+from benchmark.main import _log_progress
 from benchmark.metrics import (
     compare_latencies,
     generate_workload,
@@ -35,6 +37,22 @@ def test_generate_workload_is_seeded_and_repeats_when_query_count_exceeds_terms(
 def test_generate_workload_rejects_empty_index() -> None:
     with pytest.raises(ValueError, match="empty search index"):
         generate_workload(InvertedIndex([]))
+
+
+def test_log_progress_reports_first_periodic_and_final_updates(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="benchmark"):
+        _log_progress("Local browser UI", 1, 250)
+        _log_progress("Local browser UI", 99, 250)
+        _log_progress("Local browser UI", 100, 250)
+        _log_progress("Local browser UI", 250, 250)
+
+    assert [record.message for record in caplog.records] == [
+        "Local browser UI progress: 1/250",
+        "Local browser UI progress: 100/250",
+        "Local browser UI progress: 250/250",
+    ]
 
 
 def test_summarize_index_counts_unique_terms_and_postings() -> None:

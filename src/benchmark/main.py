@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import os
 import platform
@@ -47,6 +48,7 @@ TOKENIZER_PATH = PROJECT_ROOT / "data/tokenizer/cassotis_tc.txt"
 API_HOST = "127.0.0.1"
 API_PORT = 8000
 STATIC_PORT = 5500
+LOGGER = logging.getLogger("benchmark")
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -82,18 +84,46 @@ def main(argv: list[str] | None = None) -> int:
     if not math.isfinite(arguments.catalog_delay_seconds):
         raise SystemExit("--catalog-delay-seconds must be finite")
 
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        stream=sys.stdout,
+        force=True,
+    )
     database_path = _resolve_from_root(arguments.database)
     output_dir = _resolve_from_root(arguments.output)
+    LOGGER.info(
+        "Starting benchmark: %d queries, seed=%d, live catalog=%s",
+        arguments.queries,
+        arguments.seed,
+        "enabled" if arguments.include_catalog else "disabled",
+    )
     if not database_path.is_file():
         raise SystemExit(f"SQLite database not found: {database_path}")
     if not TOKENIZER_PATH.is_file():
         raise SystemExit(f"Tokenizer vocabulary not found: {TOKENIZER_PATH}")
 
+    source_database_path = database_path
+    snapshot_directory = tempfile.TemporaryDirectory(
+        prefix="nthu-library-benchmark-snapshot-"
+    )
+    database_path = Path(snapshot_directory.name) / "source.db"
+    LOGGER.info("Creating a consistent SQLite snapshot from %s", source_database_path)
+    _backup_database(source_database_path, database_path)
+    LOGGER.info("Source snapshot ready")
+
+    LOGGER.info("Loading tokenizer vocabulary from %s", TOKENIZER_PATH)
     tokenizer_started = time.perf_counter()
     vocabulary = MapLoader(TOKENIZER_PATH)
     tokenizer = Tokenizer(vocabulary.mp, vocabulary.max_length)
     tokenizer_load_seconds = time.perf_counter() - tokenizer_started
+    LOGGER.info(
+        "Tokenizer ready: %d vocabulary terms in %.3f s",
+        len(vocabulary.mp),
+        tokenizer_load_seconds,
+    )
 
+    LOGGER.info("Building search service and in-memory index from %s", database_path)
     service_started = time.perf_counter()
     service = BookSearchService(
         BookRepository(DatabaseConnection(database_path)),
@@ -102,6 +132,13 @@ def main(argv: list[str] | None = None) -> int:
     service_build_seconds = time.perf_counter() - service_started
 
     index_stats = summarize_index(service.search_engine.index)
+    LOGGER.info(
+        "Search index ready: %d books, %d terms, %d postings in %.3f s",
+        len(service.books),
+        index_stats["unique_terms"],
+        index_stats["postings"],
+        service_build_seconds,
+    )
     queries = generate_workload(
         service.search_engine.index,
         count=arguments.queries,
@@ -109,11 +146,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     system_stats = _read_database_stats(database_path)
     system_stats.update(index_stats)
+    LOGGER.info("Generated %d deterministic queries", len(queries))
 
     measurements: dict[str, dict[str, Any]] = {}
     latency_rows: list[dict[str, Any]] = []
+    LOGGER.info("Measuring warm in-process search")
     direct_latencies = _measure_service(service, queries, latency_rows)
     measurements["in_process_search"] = _measurement(direct_latencies)
+    LOGGER.info("Measuring one cold CLI search invocation")
     measurements["cli_process"] = _measure_cli(database_path, queries[0], latency_rows)
 
     startup: dict[str, Any] = {
@@ -141,7 +181,9 @@ def main(argv: list[str] | None = None) -> int:
     log_files: list[BinaryIO] = []
     with tempfile.TemporaryDirectory(prefix="nthu-library-benchmark-") as temp_dir:
         isolated_database = Path(temp_dir) / "library.db"
+        LOGGER.info("Creating an isolated SQLite backup for API/startup checks")
         _backup_database(database_path, isolated_database)
+        LOGGER.info("SQLite backup ready; starting local API on port %d", API_PORT)
         try:
             _ensure_port_available(API_HOST, API_PORT)
             _ensure_port_available(API_HOST, STATIC_PORT)
@@ -150,12 +192,18 @@ def main(argv: list[str] | None = None) -> int:
             )
             processes.append(api_process)
             log_files.append(api_log)
+            LOGGER.info(
+                "API ready in %.3f s; measuring %d HTTP searches",
+                startup["backend_cold_start_seconds"],
+                len(queries),
+            )
             startup["backend_rss_mib"] = _read_process_rss_mib(api_process.pid)
             measurements["api_http"], api_rows = _measure_api(
                 queries,
                 f"http://{API_HOST}:{API_PORT}/api/search",
             )
             latency_rows.extend(api_rows)
+            LOGGER.info("Measuring warm API response and SQLite change detection")
             warm_query = queries[0]
             startup["warm_cache_seconds"] = _measure_one_api_query(
                 f"http://{API_HOST}:{API_PORT}/api/search",
@@ -172,6 +220,12 @@ def main(argv: list[str] | None = None) -> int:
                 notes.append(
                     "SQLite data-version change did not return the benchmark probe document."
                 )
+            LOGGER.info(
+                "SQLite change detection %s; rebuild request %.3f s",
+                "verified" if startup["change_detection_verified"] else "not verified",
+                startup["change_detection_rebuild_seconds"] or 0.0,
+            )
+            LOGGER.info("Starting local static server on port %d", STATIC_PORT)
             static_process, static_log, _ = _launch_static_server(Path(temp_dir))
             processes.append(static_process)
             log_files.append(static_log)
@@ -182,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             if all(value is not None for value in rss_values):
                 startup["total_process_rss_mib"] = sum(rss_values)
+            LOGGER.info("Starting Playwright browser measurements")
             browser_measurements = asyncio.run(
                 _measure_browser_paths(
                     queries,
@@ -192,7 +247,14 @@ def main(argv: list[str] | None = None) -> int:
             for name, result in browser_measurements.items():
                 measurements[name] = result["measurement"]
                 latency_rows.extend(result["rows"])
+                LOGGER.info(
+                    "%s measurement %s (%d samples)",
+                    name,
+                    result["measurement"]["status"],
+                    result["measurement"]["latency"]["count"],
+                )
         except (OSError, RuntimeError, TimeoutError, URLError, ValueError) as error:
+            LOGGER.error("Local server measurement failed: %s", error)
             notes.append(f"Local server measurement failed: {error}")
             measurements.setdefault(
                 "api_http", _measurement([], status="error", error=str(error))
@@ -233,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     report: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(),
         "configuration": {
-            "database_path": str(database_path),
+            "database_path": str(source_database_path),
             "query_count": len(queries),
             "seed": arguments.seed,
             "include_catalog": arguments.include_catalog,
@@ -251,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "notes": notes,
     }
+    LOGGER.info("Writing benchmark reports to %s", output_dir)
     paths = write_reports(output_dir, report, queries, latency_rows)
     print(f"Benchmark report: {paths[2]}")
     print(f"Machine-readable results: {paths[0]}")
@@ -265,6 +328,8 @@ def main(argv: list[str] | None = None) -> int:
             f"median={summary.get('median_seconds')}s "
             f"max={summary.get('max_seconds')}s"
         )
+    LOGGER.info("Benchmark complete")
+    snapshot_directory.cleanup()
     return 0
 
 
@@ -296,6 +361,7 @@ def _measure_service(
         elapsed = time.perf_counter() - started
         samples.append(elapsed)
         rows.append(_latency_row("in_process_search", query_index, query, elapsed))
+        _log_progress("In-process search", query_index + 1, len(queries))
     return samples
 
 
@@ -328,10 +394,17 @@ def _measure_cli(
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
+        LOGGER.error("CLI measurement failed: %s", error)
         return _measurement([], status="error", error=str(error))
     elapsed = time.perf_counter() - started
     status = "ok" if result.returncode == 0 else "error"
     cli_error = result.stderr.strip()[-1000:] if result.returncode else None
+    if status == "ok":
+        LOGGER.info("CLI process completed in %.3f s", elapsed)
+    else:
+        LOGGER.error(
+            "CLI process exited with status %d: %s", result.returncode, cli_error
+        )
     rows.append(_latency_row("cli_process", 0, query, elapsed, status=status))
     return _measurement(
         [elapsed] if status == "ok" else [],
@@ -385,6 +458,9 @@ def _measure_api(
                     raise RuntimeError(f"API returned HTTP {response.status}")
                 json.load(response)
         except (OSError, TimeoutError, RuntimeError, URLError, ValueError) as error:
+            LOGGER.error(
+                "API query %d/%d failed: %s", query_index + 1, len(queries), error
+            )
             rows.append(
                 _latency_row(
                     "api_http",
@@ -402,6 +478,7 @@ def _measure_api(
         elapsed = time.perf_counter() - started
         samples.append(elapsed)
         rows.append(_latency_row("api_http", query_index, query, elapsed))
+        _log_progress("HTTP API", query_index + 1, len(queries))
     return _measurement(samples), rows
 
 
@@ -584,10 +661,17 @@ async def _measure_browser_paths(
     results: dict[str, dict[str, Any]] = {}
     try:
         async with async_playwright() as playwright:
+            LOGGER.info("Launching headless Chromium")
             browser = await playwright.chromium.launch(headless=True)
+            LOGGER.info("Measuring local UI DOM latency (%d queries)", len(queries))
             local = await _measure_local_dom(browser, queries)
             results["web_dom"] = local
             if include_catalog:
+                LOGGER.info(
+                    "Measuring live NTHU Primo DOM latency (%d queries; %.1f s minimum delay)",
+                    len(queries),
+                    catalog_delay_seconds,
+                )
                 results["catalog_dom"] = await _measure_catalog_dom(
                     browser,
                     queries,
@@ -600,6 +684,7 @@ async def _measure_browser_paths(
                 }
             await browser.close()
     except (PlaywrightError, OSError, RuntimeError, TimeoutError) as error:
+        LOGGER.error("Browser measurement failed: %s", error)
         results.setdefault(
             "web_dom",
             {
@@ -656,7 +741,14 @@ async def _measure_local_dom(
             elapsed = time.perf_counter() - started
             samples.append(elapsed)
             rows.append(_latency_row("web_dom", query_index, query, elapsed))
+            _log_progress("Local browser UI", query_index + 1, len(queries))
     except (PlaywrightError, RuntimeError, TimeoutError) as error:
+        LOGGER.error(
+            "Local browser query %d/%d failed: %s",
+            len(samples) + 1,
+            len(queries),
+            error,
+        )
         return {
             "measurement": _measurement(
                 samples,
@@ -704,9 +796,13 @@ async def _measure_catalog_dom(
             elapsed = time.perf_counter() - started
             samples.append(elapsed)
             rows.append(_latency_row("catalog_dom", query_index, query, elapsed))
+            _log_progress("NTHU Primo", query_index + 1, len(queries), interval=25)
             if delay_seconds and query_index + 1 < len(queries):
                 await asyncio.sleep(delay_seconds)
     except (PlaywrightError, RuntimeError, TimeoutError) as error:
+        LOGGER.error(
+            "NTHU Primo query %d/%d failed: %s", len(samples) + 1, len(queries), error
+        )
         return {
             "measurement": _measurement(
                 samples,
@@ -718,6 +814,17 @@ async def _measure_catalog_dom(
     finally:
         await page.close()
     return {"measurement": _measurement(samples), "rows": rows}
+
+
+def _log_progress(
+    label: str,
+    completed: int,
+    total: int,
+    *,
+    interval: int = 100,
+) -> None:
+    if completed == 1 or completed % interval == 0 or completed == total:
+        LOGGER.info("%s progress: %d/%d", label, completed, total)
 
 
 if __name__ == "__main__":

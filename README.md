@@ -105,16 +105,21 @@ The live catalog run sends one sequential browser query per workload item with
 a one-second pause between queries; use it only when you are permitted to
 benchmark the catalog. Skip external requests for local-only measurements with
 `--no-include-catalog`.
+
 When both browser runs succeed, the report also calculates mean, median, and
 maximum DOM-latency speedups as live-catalog latency divided by local latency.
 
 The command also reports the database book count and file size, unique indexed
 terms and postings, tokenizer and index-build time, cold API startup, API and
 static-server RSS, warm API latency, and an isolated SQLite data-version
-rebuild check. The rebuild check uses a temporary SQLite backup and does not
-modify `data/library.db`. The CLI measurement is one cold, one-query process
-invocation and is reported separately from the warmed 1,000-query comparisons.
+rebuild check. A SQLite snapshot keeps all measurements consistent if the
+source database changes during the run; the rebuild check uses a second
+temporary copy and does not modify `data/library.db`. The CLI measurement is
+one cold, one-query process invocation and is reported separately from the
+warmed 1,000-query comparisons.
 Retrieval accuracy is not scored; no relevance labels are available.
+Progress is logged for each benchmark phase, then every 100 local queries and
+every 25 live catalog queries.
 
 Playwright Chromium is required for browser timings. Keep ports 8000 and 5500
 free; these are the same ports used by `start.sh`. To change the database,
