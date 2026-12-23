@@ -7,7 +7,6 @@ import asyncio
 import hashlib
 import json
 import logging
-import math
 import os
 import platform
 import socket
@@ -28,13 +27,11 @@ from playwright.async_api import async_playwright
 
 from database.connection import DatabaseConnection
 from database.repository import BookRepository
-from scraper.fetcher import SearchListFetcher
 from search.service import BookSearchService
 from search.tokenizer import Tokenizer
 from search.tokenizer.map_loader import MapLoader
 
 from .metrics import (
-    compare_latencies,
     generate_workload,
     summarize_index,
     summarize_latencies,
@@ -60,18 +57,6 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--queries", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument(
-        "--include-catalog",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="measure the live NTHU Primo catalog (use --no-include-catalog to skip)",
-    )
-    parser.add_argument(
-        "--catalog-delay-seconds",
-        type=float,
-        default=1.0,
-        help="minimum pause between live catalog queries (default: 1 second)",
-    )
     return parser
 
 
@@ -79,10 +64,6 @@ def main(argv: list[str] | None = None) -> int:
     arguments = build_argument_parser().parse_args(argv)
     if arguments.queries < 1:
         raise SystemExit("--queries must be at least 1")
-    if arguments.catalog_delay_seconds < 0:
-        raise SystemExit("--catalog-delay-seconds must be non-negative")
-    if not math.isfinite(arguments.catalog_delay_seconds):
-        raise SystemExit("--catalog-delay-seconds must be finite")
 
     logging.basicConfig(
         level=logging.INFO,
@@ -93,10 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     database_path = _resolve_from_root(arguments.database)
     output_dir = _resolve_from_root(arguments.output)
     LOGGER.info(
-        "Starting benchmark: %d queries, seed=%d, live catalog=%s",
+        "Starting benchmark: %d queries, seed=%d",
         arguments.queries,
         arguments.seed,
-        "enabled" if arguments.include_catalog else "disabled",
     )
     if not database_path.is_file():
         raise SystemExit(f"SQLite database not found: {database_path}")
@@ -169,13 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     notes: list[str] = [
         "The CLI process metric is one cold, one-query invocation; it is not part of the 1,000-query warm-service comparison.",
-        "Cold API startup and database change detection use a temporary SQLite backup; the source catalog is not modified.",
+        "Cold API startup and database change detection use a temporary SQLite backup; the source database is not modified.",
     ]
-    if not arguments.include_catalog:
-        measurements["catalog_dom"] = _measurement([], status="skipped")
-        notes.append(
-            "Live NTHU Primo measurement was not requested. Run with --include-catalog to send the same queries sequentially, with the configured delay."
-        )
 
     processes: list[subprocess.Popen[bytes]] = []
     log_files: list[BinaryIO] = []
@@ -237,13 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             if all(value is not None for value in rss_values):
                 startup["total_process_rss_mib"] = sum(rss_values)
             LOGGER.info("Starting Playwright browser measurements")
-            browser_measurements = asyncio.run(
-                _measure_browser_paths(
-                    queries,
-                    include_catalog=arguments.include_catalog,
-                    catalog_delay_seconds=arguments.catalog_delay_seconds,
-                )
-            )
+            browser_measurements = asyncio.run(_measure_browser_paths(queries))
             for name, result in browser_measurements.items():
                 measurements[name] = result["measurement"]
                 latency_rows.extend(result["rows"])
@@ -262,14 +231,6 @@ def main(argv: list[str] | None = None) -> int:
             measurements.setdefault(
                 "web_dom", _measurement([], status="error", error=str(error))
             )
-            measurements.setdefault(
-                "catalog_dom",
-                _measurement(
-                    [],
-                    status="skipped" if not arguments.include_catalog else "error",
-                    error=str(error) if arguments.include_catalog else None,
-                ),
-            )
         finally:
             for process in processes:
                 _stop_process(process)
@@ -278,18 +239,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if "web_dom" not in measurements:
         measurements["web_dom"] = _measurement([], status="error")
-    if "catalog_dom" not in measurements:
-        measurements["catalog_dom"] = _measurement([], status="skipped")
-
-    comparisons: dict[str, dict[str, float | None]] = {}
-    if (
-        measurements["catalog_dom"]["status"] == "ok"
-        and measurements["web_dom"]["status"] == "ok"
-    ):
-        comparisons["NTHU Primo / local DOM"] = compare_latencies(
-            measurements["catalog_dom"]["latency"],
-            measurements["web_dom"]["latency"],
-        )
 
     workload_hash = hashlib.sha256("\n".join(queries).encode("utf-8")).hexdigest()
     report: dict[str, Any] = {
@@ -298,14 +247,11 @@ def main(argv: list[str] | None = None) -> int:
             "database_path": str(source_database_path),
             "query_count": len(queries),
             "seed": arguments.seed,
-            "include_catalog": arguments.include_catalog,
-            "catalog_delay_seconds": arguments.catalog_delay_seconds,
             "workload_sha256": workload_hash,
         },
         "system": system_stats,
         "startup": startup,
         "measurements": measurements,
-        "comparisons": comparisons,
         "environment": {
             "platform": platform.platform(),
             "python": sys.version.split()[0],
@@ -654,9 +600,6 @@ def _stop_process(process: subprocess.Popen[bytes]) -> None:
 
 async def _measure_browser_paths(
     queries: list[str],
-    *,
-    include_catalog: bool,
-    catalog_delay_seconds: float,
 ) -> dict[str, dict[str, Any]]:
     results: dict[str, dict[str, Any]] = {}
     try:
@@ -666,22 +609,6 @@ async def _measure_browser_paths(
             LOGGER.info("Measuring local UI DOM latency (%d queries)", len(queries))
             local = await _measure_local_dom(browser, queries)
             results["web_dom"] = local
-            if include_catalog:
-                LOGGER.info(
-                    "Measuring live NTHU Primo DOM latency (%d queries; %.1f s minimum delay)",
-                    len(queries),
-                    catalog_delay_seconds,
-                )
-                results["catalog_dom"] = await _measure_catalog_dom(
-                    browser,
-                    queries,
-                    catalog_delay_seconds,
-                )
-            else:
-                results["catalog_dom"] = {
-                    "measurement": _measurement([], status="skipped"),
-                    "rows": [],
-                }
             await browser.close()
     except (PlaywrightError, OSError, RuntimeError, TimeoutError) as error:
         LOGGER.error("Browser measurement failed: %s", error)
@@ -692,14 +619,6 @@ async def _measure_browser_paths(
                 "rows": [],
             },
         )
-        if include_catalog:
-            results.setdefault(
-                "catalog_dom",
-                {
-                    "measurement": _measurement([], status="error", error=str(error)),
-                    "rows": [],
-                },
-            )
     return results
 
 
@@ -754,60 +673,6 @@ async def _measure_local_dom(
                 samples,
                 status="error",
                 error=f"Browser query {len(samples)} failed: {error}",
-            ),
-            "rows": rows,
-        }
-    finally:
-        await page.close()
-    return {"measurement": _measurement(samples), "rows": rows}
-
-
-async def _measure_catalog_dom(
-    browser: Any,
-    queries: list[str],
-    delay_seconds: float,
-) -> dict[str, Any]:
-    page = await browser.new_page(locale="zh-TW")
-    samples: list[float] = []
-    rows: list[dict[str, Any]] = []
-    try:
-        for query_index, query in enumerate(queries):
-            url = SearchListFetcher.build_url(query)
-            started = time.perf_counter()
-            response = await page.goto(
-                url, wait_until="domcontentloaded", timeout=45_000
-            )
-            if response is not None and response.status >= 400:
-                raise RuntimeError(f"Catalog returned HTTP {response.status}")
-            await page.wait_for_function(
-                """() => {
-                    const container = document.querySelector('#searchResultsContainer');
-                    if (!container) return false;
-                    if (container.querySelector('h3.item-title a[href*="docid="]')) {
-                        return true;
-                    }
-                    const loading = container.querySelector(
-                        '[aria-busy="true"], [role="progressbar"], [class*="spinner"]'
-                    );
-                    return !loading && container.textContent.trim().length > 0;
-                }""",
-                timeout=30_000,
-            )
-            elapsed = time.perf_counter() - started
-            samples.append(elapsed)
-            rows.append(_latency_row("catalog_dom", query_index, query, elapsed))
-            _log_progress("NTHU Primo", query_index + 1, len(queries), interval=25)
-            if delay_seconds and query_index + 1 < len(queries):
-                await asyncio.sleep(delay_seconds)
-    except (PlaywrightError, RuntimeError, TimeoutError) as error:
-        LOGGER.error(
-            "NTHU Primo query %d/%d failed: %s", len(samples) + 1, len(queries), error
-        )
-        return {
-            "measurement": _measurement(
-                samples,
-                status="error",
-                error=f"Catalog query {len(samples)} failed: {error}",
             ),
             "rows": rows,
         }

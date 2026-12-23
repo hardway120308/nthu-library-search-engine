@@ -7,7 +7,6 @@ import pytest
 
 from benchmark.main import _log_progress
 from benchmark.metrics import (
-    compare_latencies,
     generate_workload,
     summarize_index,
     summarize_latencies,
@@ -75,22 +74,6 @@ def test_summarize_latencies_reports_percentiles_and_rejects_invalid_values() ->
     }
     with pytest.raises(ValueError, match="finite and non-negative"):
         summarize_latencies([-0.1])
-
-
-def test_compare_latencies_reports_speedup_and_handles_missing_values() -> None:
-    baseline = summarize_latencies([0.3, 0.6, 0.9])
-    local = summarize_latencies([0.1, 0.2, 0.3])
-
-    assert compare_latencies(baseline, local) == {
-        "mean_speedup": pytest.approx(3.0),
-        "median_speedup": pytest.approx(3.0),
-        "max_speedup": pytest.approx(3.0),
-    }
-    assert compare_latencies(summarize_latencies([]), local) == {
-        "mean_speedup": None,
-        "median_speedup": None,
-        "max_speedup": None,
-    }
 
 
 def test_write_reports_persists_machine_and_human_readable_outputs(

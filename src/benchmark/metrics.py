@@ -79,25 +79,6 @@ def summarize_latencies(samples: list[float]) -> dict[str, int | float | None]:
     }
 
 
-def compare_latencies(
-    reference: dict[str, int | float | None],
-    candidate: dict[str, int | float | None],
-) -> dict[str, float | None]:
-    """Return reference-to-candidate speedup ratios for common percentiles."""
-    ratios: dict[str, float | None] = {}
-    for metric in ("mean_seconds", "median_seconds", "max_seconds"):
-        reference_value = reference.get(metric)
-        candidate_value = candidate.get(metric)
-        ratios[f"{metric.removesuffix('_seconds')}_speedup"] = (
-            reference_value / candidate_value
-            if reference_value is not None
-            and candidate_value is not None
-            and candidate_value > 0
-            else None
-        )
-    return ratios
-
-
 def write_reports(
     output_dir: Path,
     report: dict[str, Any],
@@ -189,25 +170,6 @@ def _format_markdown(report: dict[str, Any]) -> str:
         if error:
             lines.append(f"\n> `{name}`: {error}\n")
 
-    comparisons = report.get("comparisons", {})
-    if comparisons:
-        lines.extend(
-            [
-                "",
-                "## Relative speedup",
-                "",
-                "| Comparison | Mean | Median | Max |",
-                "| --- | ---: | ---: | ---: |",
-            ]
-        )
-        for name, comparison in comparisons.items():
-            lines.append(
-                f"| {name} | "
-                f"{_format_speedup(comparison.get('mean_speedup'))} | "
-                f"{_format_speedup(comparison.get('median_speedup'))} | "
-                f"{_format_speedup(comparison.get('max_speedup'))} |"
-            )
-
     lines.extend(
         [
             "",
@@ -245,7 +207,3 @@ def _format_value(value: Any) -> str:
     if isinstance(value, float):
         return f"{value:.6f}"
     return str(value)
-
-
-def _format_speedup(value: float | None) -> str:
-    return f"{value:.2f}x" if value is not None else "N/A"
