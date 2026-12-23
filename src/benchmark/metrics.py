@@ -79,6 +79,25 @@ def summarize_latencies(samples: list[float]) -> dict[str, int | float | None]:
     }
 
 
+def compare_latencies(
+    reference: dict[str, int | float | None],
+    candidate: dict[str, int | float | None],
+) -> dict[str, float | None]:
+    """Return reference-to-candidate speedup ratios for common percentiles."""
+    ratios: dict[str, float | None] = {}
+    for metric in ("mean_seconds", "median_seconds", "max_seconds"):
+        reference_value = reference.get(metric)
+        candidate_value = candidate.get(metric)
+        ratios[f"{metric.removesuffix('_seconds')}_speedup"] = (
+            reference_value / candidate_value
+            if reference_value is not None
+            and candidate_value is not None
+            and candidate_value > 0
+            else None
+        )
+    return ratios
+
+
 def write_reports(
     output_dir: Path,
     report: dict[str, Any],
@@ -99,7 +118,13 @@ def write_reports(
     with csv_path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(
             file,
-            fieldnames=("scenario", "query_index", "query", "latency_seconds", "status"),
+            fieldnames=(
+                "scenario",
+                "query_index",
+                "query",
+                "latency_seconds",
+                "status",
+            ),
         )
         writer.writeheader()
         writer.writerows(latency_rows)
@@ -164,7 +189,34 @@ def _format_markdown(report: dict[str, Any]) -> str:
         if error:
             lines.append(f"\n> `{name}`: {error}\n")
 
-    lines.extend(["", "## Startup and process memory", "", "| Metric | Value |", "| --- | ---: |"])
+    comparisons = report.get("comparisons", {})
+    if comparisons:
+        lines.extend(
+            [
+                "",
+                "## Relative speedup",
+                "",
+                "| Comparison | Mean | Median | Max |",
+                "| --- | ---: | ---: | ---: |",
+            ]
+        )
+        for name, comparison in comparisons.items():
+            lines.append(
+                f"| {name} | "
+                f"{_format_speedup(comparison.get('mean_speedup'))} | "
+                f"{_format_speedup(comparison.get('median_speedup'))} | "
+                f"{_format_speedup(comparison.get('max_speedup'))} |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "## Startup and process memory",
+            "",
+            "| Metric | Value |",
+            "| --- | ---: |",
+        ]
+    )
     startup = report.get("startup", {})
     for key, label in (
         ("tokenizer_load_seconds", "Tokenizer load (s)"),
@@ -172,8 +224,10 @@ def _format_markdown(report: dict[str, Any]) -> str:
         ("backend_cold_start_seconds", "Backend cold start (s)"),
         ("backend_rss_mib", "Backend RSS (MiB)"),
         ("static_server_rss_mib", "Static server RSS (MiB)"),
+        ("total_process_rss_mib", "Backend + static server RSS (MiB)"),
         ("warm_cache_seconds", "Warm API request (s)"),
         ("change_detection_rebuild_seconds", "Request after SQLite change (s)"),
+        ("change_detection_verified", "SQLite change detection verified"),
     ):
         lines.append(f"| {label} | {_format_value(startup.get(key))} |")
 
@@ -191,3 +245,7 @@ def _format_value(value: Any) -> str:
     if isinstance(value, float):
         return f"{value:.6f}"
     return str(value)
+
+
+def _format_speedup(value: float | None) -> str:
+    return f"{value:.2f}x" if value is not None else "N/A"

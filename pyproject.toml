@@ -16,6 +16,7 @@ dependencies = [
 
 [project.scripts]
 nthu-library-search-engine = "cli.main:main"
+benchmark = "benchmark.main:main"
 
 [dependency-groups]
 dev = [

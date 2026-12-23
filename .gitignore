@@ -225,3 +225,6 @@ __marimo__/
 
 # Data Directory
 data/
+
+# Generated benchmark reports
+benchmark/results/

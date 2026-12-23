@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from benchmark.metrics import (
+    compare_latencies,
     generate_workload,
     summarize_index,
     summarize_latencies,
@@ -13,7 +14,9 @@ from benchmark.metrics import (
 from search.inverted_index.inverted_index import InvertedIndex
 
 
-def test_generate_workload_is_seeded_and_repeats_when_query_count_exceeds_terms() -> None:
+def test_generate_workload_is_seeded_and_repeats_when_query_count_exceeds_terms() -> (
+    None
+):
     index = InvertedIndex(
         [
             ("1", ["alpha", "beta"]),
@@ -56,11 +59,31 @@ def test_summarize_latencies_reports_percentiles_and_rejects_invalid_values() ->
         summarize_latencies([-0.1])
 
 
+def test_compare_latencies_reports_speedup_and_handles_missing_values() -> None:
+    baseline = summarize_latencies([0.3, 0.6, 0.9])
+    local = summarize_latencies([0.1, 0.2, 0.3])
+
+    assert compare_latencies(baseline, local) == {
+        "mean_speedup": pytest.approx(3.0),
+        "median_speedup": pytest.approx(3.0),
+        "max_speedup": pytest.approx(3.0),
+    }
+    assert compare_latencies(summarize_latencies([]), local) == {
+        "mean_speedup": None,
+        "median_speedup": None,
+        "max_speedup": None,
+    }
+
+
 def test_write_reports_persists_machine_and_human_readable_outputs(
     tmp_path: Path,
 ) -> None:
     report = {
-        "configuration": {"database_path": "data/library.db", "query_count": 1, "seed": 3},
+        "configuration": {
+            "database_path": "data/library.db",
+            "query_count": 1,
+            "seed": 3,
+        },
         "system": {"book_count": 1},
         "measurements": {
             "api": {
@@ -87,7 +110,9 @@ def test_write_reports_persists_machine_and_human_readable_outputs(
         ],
     )
 
-    assert json.loads(json_path.read_text(encoding="utf-8"))["system"]["book_count"] == 1
+    assert (
+        json.loads(json_path.read_text(encoding="utf-8"))["system"]["book_count"] == 1
+    )
     with csv_path.open(encoding="utf-8", newline="") as file:
         assert next(iter(csv.DictReader(file)))["scenario"] == "api"
     assert "| api | ok | 1 |" in markdown_path.read_text(encoding="utf-8")
