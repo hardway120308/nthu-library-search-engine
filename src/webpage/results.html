@@ -46,6 +46,9 @@
       background-color: #fafbfc;
       cursor: pointer;
       transition: background-color 0.2s, border-color 0.2s;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
     }
     .book-card:hover {
       background-color: #f0f7f4;
@@ -189,6 +192,22 @@
       outline: none;
       cursor: pointer;
     }
+    .book-thumb {
+      width: 64px;
+      height: 90px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+      background-color: #f0f0f0;
+      flex-shrink: 0;
+    }
+    .no-cover {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #999;
+      font-size: 12px;
+    }
   </style>
 </head>
 <body>
@@ -225,8 +244,13 @@
         class="book-card" 
         @click="goToDetail(book.source_id)"
       >
-        <div class="book-title" v-html="highlightText(book.title)"></div>
-        <div class="book-author">作者：<span v-html="highlightText(formatAuthors(book.authors))"></span></div>
+        <img v-if="book.cover" :src="book.cover" @error="book.cover = null" alt="封面" class="book-thumb">
+        <div v-else class="book-thumb no-cover">無封面</div>
+
+        <div class="book-info">
+          <div class="book-title" v-html="highlightText(book.title)"></div>
+          <div class="book-author">作者：<span v-html="highlightText(formatAuthors(book.authors))"></span></div>
+        </div>
       </li>
     </ul>
     <div v-if="!isLoading && !errorMessage && totalPages > 1" class="pagination">

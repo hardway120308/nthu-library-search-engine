@@ -94,7 +94,10 @@
     <div v-else-if="errorMessage" style="color: red;">{{ errorMessage }}</div>
     <div v-else-if="book">
       <div class="top-section">
-        <img v-if="book.cover" :src="book.cover" alt="書籍封面" class="book-cover">
+        <img v-if="book.cover" :src="book.cover" @error="book.cover = null" alt="書籍封面" class="book-cover">
+        <div v-else class="book-cover" style="display:flex; align-items:center; justify-content:center; color:#999; font-size:13px;">
+          無封面
+        </div>
         <div class="book-header">
           <h1>{{ book.title }}</h1>
           <div style="color: #777; font-size: 14px;">館藏編號：{{ book.source_id }}</div>
