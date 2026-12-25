@@ -50,10 +50,14 @@ class WebClient:
         if self._page is not None:
             return self._page
         self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.launch(headless=False)
+        self._browser = await self._playwright.chromium.launch(
+            headless=False,
+            args=["--start-maximized"],
+        )
         self._context = await self._browser.new_context(
             locale="zh-TW",
             user_agent=self.user_agent,
+            viewport=None,
         )
         self._page = await self._context.new_page()
         self._page.set_default_timeout(self.timeout)
