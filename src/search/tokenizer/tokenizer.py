@@ -17,10 +17,20 @@ class Tokenizer:
         for chop in chops:
             if PreProcess.is_chinese(chop):
                 chop = self.converter.convert(chop)
-                name, remain = self.name_extractor.extract(chop)
-                tokenized.extend(name)
-                for piece in remain:
-                    tokenized.extend(self.chinese_tokenizer.tokenize_chinese(piece))
+                res = self.chinese_tokenizer.tokenize_chinese(chop)
+                resovoir = []
+                for token in res:
+                    if len(token) == 1:
+                        resovoir.append(token)
+
+                    else:
+                        name_extracted = self.name_extractor.extract(''.join(resovoir))
+                        tokenized.extend(name_extracted)
+                        tokenized.append(token)
+                        resovoir = []
+
+                name_extracted = self.name_extractor.extract(''.join(resovoir))
+                tokenized.extend(name_extracted)
 
             else:
                 tokenized.append(chop)

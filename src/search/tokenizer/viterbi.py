@@ -52,10 +52,12 @@ class NameExtractor:
         return status[::-1]
 
     def extract(self, keyword):
+        if not keyword:
+            return []
+
         length = len(keyword)
         status = self.mark_status(keyword, length)
-        name = []
-        pieces = []
+        res = []
         i = 0
         while i < length:
             if status[i] == 0:
@@ -64,16 +66,14 @@ class NameExtractor:
                     tmp += keyword[i + 1]
                     i += 1
 
-                pieces.append(tmp)
-
             elif status[i] == 1:
                 tmp = keyword[i]
                 while i + 1 < length and status[i + 1] == 2:
                     tmp += keyword[i + 1]
                     i += 1
 
-                name.append(tmp)
 
+            res.append(tmp)
             i += 1
 
-        return name, pieces
+        return res
